@@ -91,6 +91,15 @@ function stationBridge(g:T.Group){
   box(g,roof,(v0+v1)/2,top+.06,FB_U,v1-v0+.5,.1,3.3,{tile:1.6})
   // Columns down between the tracks and on the platforms.
   for(const v of [P1.v1-.4,(T1+T2)/2,ISL.v0+.4])for(const u of [u0+.2,u1-.2])box(g,frame,v,(DECK-.5)/2,u,.25,DECK-.5,.25)
+  // Signs over the stair heads: which platform is down there.
+  const sign=(t:string,sub:string)=>canvasMat(256,64,(c,w,h)=>{
+    c.fillStyle='#1f2a36';c.fillRect(0,0,w,h)
+    c.fillStyle='#fff';c.font=`700 30px ${FONT}`;c.textBaseline='middle';c.fillText(t,14,32)
+    c.font=`500 20px ${FONT}`;c.fillText(sub,110,34)
+  },{glow:.7,clean:true})
+  for(const [v,t,sub] of [[P1.v0+1.6,'1','富山方面 ↓'],[ISL.v1-2.0,'2・3','高山方面 ↓']] as [number,string,string][]){
+    const p=new T.Mesh(new T.PlaneGeometry(1.4,.35),sign(t,sub));p.position.set(v,DECK+2.3,u0+.05);p.rotation.y=Math.PI;g.add(p)
+  }
   // Stairs down to each platform toward the building (north-west), roofed.
   const stepM=concrete('#a8a59e',false)
   for(const v of [P1.v0+1.6,ISL.v1-2.0]){
@@ -181,6 +190,84 @@ export function stationTrain(){
 }
 export const TRAIN_REST=-32   // the front of the set, stopped at platform 1
 
+// What a real platform carries besides benches: lamp posts, boarding-position
+// marks, bins, extinguishers, a notice board, speakers and cameras on the
+// posts, a clock, cable troughs, departure signals, and signs over the stairs.
+function clutter(g:T.Group){
+  const pole=paintedSteel('#5f6568'),dark=mat(0x2b2e31,{rough:.5,metal:.4})
+  const led=mat(0xf6f3ea,{emissive:0xfff4e2,glow:2.4,lamp:true,rough:.3})
+  // Lamp posts on the open lengths of both platforms.
+  const lamp=(v:number,u:number,s:number)=>{
+    box(g,pole,v,PLAT+2.4,u,.12,4.8,.12)
+    box(g,pole,v+s*.35,PLAT+4.75,u,.8,.07,.1)
+    box(g,dark,v+s*.7,PLAT+4.68,u,.42,.1,.2);box(g,led,v+s*.7,PLAT+4.62,u,.36,.02,.15)
+  }
+  for(const u of [-66,-54,-42,-30,30,44,58])lamp(P1.v0+.45,u,1)
+  for(const u of [-66,-54,-42,-30,-18,32])lamp((ISL.v0+ISL.v1)/2,u,1)
+  // Boarding-position marks on the floor near the edges (triangles every 21 m).
+  const mark=canvasMat(64,64,(c,w,h)=>{
+    c.clearRect(0,0,w,h);c.fillStyle='#e8e4d8';c.beginPath();c.moveTo(4,60);c.lineTo(60,60);c.lineTo(32,8);c.closePath();c.fill()
+    c.fillStyle='#2a6fb0';c.font='bold 26px sans-serif';c.textAlign='center';c.fillText('1',32,52)
+  },{clean:true})
+  mark.transparent=true;mark.alphaTest=.4
+  for(const [v,us] of [[P1.v1-1.45,[-50,-29,-8,13]],[ISL.v0+1.45,[-50,-29,-8,13]],[ISL.v1-1.45,[-50,-29,-8,13]]] as [number,number[]][])
+    for(const u of us){const m=new T.Mesh(new T.PlaneGeometry(.5,.5),mark);m.rotation.x=-Math.PI/2;m.position.set(v,PLAT+.012,u);g.add(m)}
+  // Three bins (cans/bottles, paper, other), a red extinguisher box.
+  const bins=(v:number,u:number)=>{
+    for(let i=0;i<3;i++){
+      box(g,mat([0x3c6e9c,0x4f8a4a,0x8a8f93][i],{rough:.4,metal:.2}),v,PLAT+.45,u+i*.48,.4,.9,.42)
+      box(g,dark,v-.21,PLAT+.75,u+i*.48,.02,.08,.22)
+    }
+  }
+  bins(P1.v0+.5,-21);bins((ISL.v0+ISL.v1)/2+.9,-3)
+  for(const [v,u] of [[P1.v0+.3,-12],[(ISL.v0+ISL.v1)/2,6]])box(g,mat(0xc0261f,{rough:.4}),v,PLAT+.55,u,.3,.9,.35)
+  // Notice board on the platform 1 fence: posters of the town.
+  const board=canvasMat(512,192,(c,w,h)=>{
+    c.fillStyle='#d8d3c6';c.fillRect(0,0,w,h)
+    const cols=['#c43c2a','#2f5d8a','#e0a32a','#3f7a4a','#8a5a9a']
+    for(let i=0;i<5;i++){
+      const x=10+i*100;c.fillStyle='#fbfaf6';c.fillRect(x,14,88,164)
+      c.fillStyle=cols[i];c.fillRect(x+6,20,76,90)
+      c.fillStyle='rgba(255,255,255,.85)';c.fillRect(x+12,30,40,8);c.fillRect(x+12,44,56,5)
+      c.fillStyle='#333';for(let k=0;k<5;k++)c.fillRect(x+8,120+k*10,70-k*6,3)
+    }
+  },{rough:.6,clean:true})
+  const nb=new T.Mesh(new T.PlaneGeometry(3.2,1.2),board);nb.position.set(P1.v0+.03,PLAT+1.5,-28);nb.rotation.y=Math.PI/2;g.add(nb)
+  box(g,dark,P1.v0+.01,PLAT+1.5,-28,.04,1.3,3.3)
+  for(const s of [-1,1])box(g,pole,P1.v0+.05,PLAT+.75,-28+s*1.6,.08,1.5,.08)
+  // Speakers and cameras on the canopy posts, a clock under the canopy.
+  for(let u=BLD.u0+1.5;u<=21;u+=13){
+    box(g,mat(0xe6e6e0,{rough:.5}),P1.v0+.8,PLAT+2.85,u+.15,.22,.3,.22)
+    box(g,mat(0xd8d8d2,{rough:.4}),P1.v0+.8,PLAT+2.6,u-.2,.12,.12,.28).rotation.x=.3
+  }
+  const clock=canvasMat(128,128,(c,w,h)=>{
+    c.fillStyle='#f8f8f4';c.beginPath();c.arc(64,64,62,0,7);c.fill()
+    c.strokeStyle='#222';c.lineWidth=3;c.stroke()
+    c.fillStyle='#222';for(let i=0;i<12;i++){const a=i/12*6.283;c.fillRect(64+Math.sin(a)*50-2,64-Math.cos(a)*50-2,4,4)}
+    c.lineWidth=5;c.beginPath();c.moveTo(64,64);c.lineTo(64+Math.sin(5.5)*30,64-Math.cos(5.5)*30);c.stroke()
+    c.lineWidth=3;c.beginPath();c.moveTo(64,64);c.lineTo(64+Math.sin(2.1)*44,64-Math.cos(2.1)*44);c.stroke()
+  },{rough:.4,clean:true})
+  for(const ry of [Math.PI/2,-Math.PI/2]){const ck=new T.Mesh(new T.CircleGeometry(.3,24),clock);ck.position.set((P1.v0+P1.v1)/2+(ry>0?.03:-.03),PLAT+2.75,2);ck.rotation.y=ry;g.add(ck)}
+  box(g,dark,(P1.v0+P1.v1)/2,PLAT+2.75,2,.05,.64,.64)
+  box(g,pole,(P1.v0+P1.v1)/2,PLAT+3.05,2,.04,.3,.04)
+  // Cable troughs: concrete channels with lids along the back of platform 1
+  // and along the bank beyond track 3.
+  const lid=concrete('#9b978f',false)
+  box(g,lid,T3+2.0,.12,0,.5,.24,800,{tile:2,step:6})
+  for(let u=-400;u<400;u+=1)box(g,mat(0x6f6b65,{rough:.9}),T3+2.0,.245,u,.52,.01,.02)
+  // Departure signals beyond the south-east ends of the platforms.
+  const signal=(v:number,u:number)=>{
+    box(g,pole,v,1.9,u,.14,3.8,.14)
+    box(g,dark,v,3.85,u,.42,.95,.25)
+    for(let i=0;i<3;i++){
+      const lit=i===2
+      box(g,lit?mat(0x30ff90,{emissive:0x40ff9a,glow:3}):mat(0x1a1d1f,{rough:.3}),v,4.15-i*.3,u-.13,.2,.2,.02)
+    }
+  }
+  // (Toward Takayama: the view from the north-west footbridge has none in front.)
+  signal(P1.v1+.6,P1.u1+8);signal(ISL.v0-.6,ISL.u1+8)
+}
+
 export function buildStation(season:Season,withTrain=true){
   const g=trackGroup()
   // Trackbed: dark gravel from the platform 1 wall to the bank beyond track 3.
@@ -231,6 +318,7 @@ export function buildStation(season:Season,withTrain=true){
   }
   stationBridge(g)
   publicBridge(g)
+  clutter(g)
   // The station building (scene/building.ts builds it facing +x along z):
   // turn it to face the forecourt (south-west, -v) along the platform.
   const bg=new T.Group()
