@@ -5,11 +5,11 @@ import { RAIL, PLAT, T1, T2, T3, SIDINGS, P1, ISL } from './layout'
 
 function track(g:T.Group,x:number,z0:number,z1:number,season:Season,sleepers:[number,number]){
   const snow=season==='winter'
-  const ballast=snow?mat(0xe9edf3,{rough:.95}):mat(0xb4aca2,{map:'ballast',rough:.95})
+  const ballast=snow?mat(0xe9edf3,{rough:.95}):mat(0xc4a58c,{map:'ballast',rough:.95})
   // Ballast shoulder: a low bank, a little wider at the foot.
   box(g,ballast,x,.07,(z0+z1)/2,3.1,.16,z1-z0,{tile:1.6,step:3})
   box(g,ballast,x,.01,(z0+z1)/2,3.7,.06,z1-z0,{tile:1.6,step:3})
-  const steel=mat(0x6e655d,{rough:.42,metal:.65})
+  const steel=mat(0x6a4532,{rough:.85,metal:.2})   // rusted web and foot
   const head=mat(0xa9a7a3,{rough:.25,metal:.9})
   for(const s of [-1,1]){
     const rx=x+s*.5335
@@ -18,7 +18,7 @@ function track(g:T.Group,x:number,z0:number,z1:number,season:Season,sleepers:[nu
     box(g,head,rx,RAIL-.015,(z0+z1)/2,.065,.03,z1-z0,{step:6})
   }
   // Concrete sleepers every 0.6 m (the far ends show the ballast only).
-  const sl=mat(snow?0xd9dde3:0x9c968c,{rough:.9})
+  const sl=mat(snow?0xd9dde3:0x8f8172,{rough:.9})
   const geo=new T.BoxGeometry(2.0,.16,.22)
   const n=Math.floor((sleepers[1]-sleepers[0])/.6)
   const inst=new T.InstancedMesh(geo,sl,n)
@@ -74,7 +74,7 @@ function platform(g:T.Group,x0:number,x1:number,z0:number,z1:number,edges:number
 
 export function buildTracks(g:T.Group,season:Season){
   // Gravel between and around the tracks, and the yard.
-  const gravel=season==='winter'?mat(0xe6eaf0,{rough:.95}):mat(0x9d968c,{map:'ballast',rough:.95})
+  const gravel=season==='winter'?mat(0xe6eaf0,{rough:.95}):mat(0xae9a86,{map:'ballast',rough:.95})
   ground(g,gravel,-27,-420,P1.x0,420,.0,1.8,4)
   for(const x of [T1,T2,T3])track(g,x,-420,420,season,[-220,220])
   for(const x of SIDINGS)track(g,x,-90,70,season,[-90,70])

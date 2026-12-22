@@ -39,8 +39,10 @@ export function mat(color:T.ColorRepresentation,o:MatOpts={}){
 }
 
 // A material whose colour map is drawn on a 2D canvas (signs, plaster, tiles).
+export const FONT='"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans CJK JP","Noto Sans JP","Yu Gothic",sans-serif'
+
 export function canvasMat(w:number,h:number,draw:(c:CanvasRenderingContext2D,w:number,h:number)=>void,
-  o:{repeat?:boolean,glow?:number,lamp?:boolean,rough?:number,indoor?:boolean}={}){
+  o:{repeat?:boolean,glow?:number,lamp?:boolean,rough?:number,indoor?:boolean,clean?:boolean,metal?:number}={}){
   const cv=document.createElement('canvas') as HTMLCanvasElement
   cv.width=w;cv.height=h
   draw(cv.getContext('2d')!,w,h)
@@ -51,7 +53,112 @@ export function canvasMat(w:number,h:number,draw:(c:CanvasRenderingContext2D,w:n
   if(o.glow){m.emissive=new T.Color(0xffffff);m.emissiveMap=map;m.emissiveIntensity=o.glow}
   if(o.lamp)m.userData.lamp=true
   if(o.indoor)m.userData.indoor=true
+  if(o.clean)m.userData.clean=true
+  if(o.metal)m.metalness=o.metal
   return m
+}
+
+// ---- surface patterns drawn on canvases (cached by their arguments)
+const pats=new Map<string,T.MeshStandardMaterial>()
+function cached(key:string,make:()=>T.MeshStandardMaterial){
+  let m=pats.get(key);if(!m){m=make();pats.set(key,m)}return m
+}
+function speckle(c:CanvasRenderingContext2D,w:number,h:number,n:number,a:number,seed:number){
+  const r=random(seed)
+  for(let i=0;i<n;i++){
+    c.fillStyle=r()<.5?`rgba(0,0,0,${a*r()})`:`rgba(255,255,255,${a*r()})`
+    c.fillRect(r()*w,r()*h,1+r()*2,1+r()*2)
+  }
+}
+// Plaster / stucco in a given tone, with soft blotches.
+export function plaster(tone='#ece6d6',o:{indoor?:boolean}={}){
+  return cached('pl'+tone+o.indoor,()=>canvasMat(128,128,(c,w,h)=>{
+    c.fillStyle=tone;c.fillRect(0,0,w,h)
+    const r=random(11)
+    for(let i=0;i<14;i++){c.fillStyle=`rgba(90,80,60,${.02+r()*.03})`;c.beginPath();c.ellipse(r()*w,r()*h,8+r()*30,6+r()*20,r()*3,0,7);c.fill()}
+    speckle(c,w,h,1500,.06,3)
+  },{repeat:true,rough:.92,indoor:o.indoor}))
+}
+// Namako-kabe: black tiles set on the diagonal with raised white joints.
+export function namako(){
+  return cached('namako',()=>canvasMat(128,128,(c,w,h)=>{
+    c.fillStyle='#2c3034';c.fillRect(0,0,w,h)
+    speckle(c,w,h,800,.08,5)
+    c.strokeStyle='#e9e6dc';c.lineWidth=7;c.lineCap='round'
+    c.beginPath()
+    for(let i=-w;i<=w*2;i+=w/2){c.moveTo(i,0);c.lineTo(i+h,h);c.moveTo(i,h);c.lineTo(i+h,0)}
+    c.stroke()
+  },{repeat:true,rough:.5}))
+}
+// Corrugated or ribbed metal siding / roofing in a paint colour, a bit faded.
+export function siding(tone:string,ribs=8,o:{roof?:boolean}={}){
+  return cached('sd'+tone+ribs+o.roof,()=>canvasMat(128,128,(c,w,h)=>{
+    c.fillStyle=tone;c.fillRect(0,0,w,h)
+    const step=w/ribs
+    for(let x=0;x<w;x+=step){
+      // On roofs the ribs run down the slope: across v instead of u.
+      const g=o.roof?c.createLinearGradient(0,x,0,x+step):c.createLinearGradient(x,0,x+step,0)
+      g.addColorStop(0,'rgba(255,255,255,.12)');g.addColorStop(.5,'rgba(0,0,0,.14)');g.addColorStop(1,'rgba(255,255,255,.12)')
+      c.fillStyle=g;if(o.roof)c.fillRect(0,x,w,step);else c.fillRect(x,0,step,h)
+    }
+    // Rust and chalking.
+    const r=random(tone.length*7+ribs)
+    for(let i=0;i<10;i++){c.fillStyle=`rgba(${o.roof?110:90},${o.roof?60:70},40,${.03+r()*.05})`;c.fillRect(r()*w,r()*h,2+r()*6,10+r()*40)}
+    speckle(c,w,h,600,.05,9)
+  },{repeat:true,rough:.55,metal:.25}))
+}
+// Clapboard / vertical boards for old wooden houses.
+export function boards(tone='#5a4230',vertical=true){
+  return cached('bd'+tone+vertical,()=>canvasMat(128,128,(c,w,h)=>{
+    c.fillStyle=tone;c.fillRect(0,0,w,h)
+    const r=random(21)
+    for(let i=0;i<w;i+=16){
+      c.fillStyle=`rgba(0,0,0,${.25+r()*.1})`
+      if(vertical)c.fillRect(i,0,1.5,h);else c.fillRect(0,i,w,1.5)
+      c.fillStyle=`rgba(255,230,200,${r()*.06})`
+      if(vertical)c.fillRect(i+3,0,10,h);else c.fillRect(0,i+3,w,10)
+    }
+    speckle(c,w,h,900,.08,4)
+  },{repeat:true,rough:.85}))
+}
+// The forecourt: brown square pavers with white bands on a 3 m grid.
+export function paving(){
+  return cached('paving',()=>canvasMat(512,512,(c,w,h)=>{
+    const r=random(31)
+    const n=12,s=w/n
+    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+      const v=r()
+      c.fillStyle=`rgb(${112+v*26|0},${94+v*20|0},${80+v*16|0})`;c.fillRect(x*s,y*s,s,s)
+      c.fillStyle='rgba(40,30,25,.4)';c.fillRect(x*s,y*s,s,1.2);c.fillRect(x*s,y*s,1.2,s)
+    }
+    speckle(c,w,h,6000,.08,6)
+    // Light granite bands, thin, on a 4 m grid.
+    c.fillStyle='#bdb8ae';c.fillRect(0,0,w,s*.45);c.fillRect(0,0,s*.45,h)
+  },{repeat:true,rough:.8}))
+}
+// Unkempt ground: gravel and earth with clumps of weeds (or plain grass).
+export function weeds(grass=false){
+  return cached('weeds'+grass,()=>canvasMat(256,256,(c,w,h)=>{
+    const r=random(grass?41:43)
+    c.fillStyle=grass?'#5b6b3c':'#857b6a';c.fillRect(0,0,w,h)
+    for(let i=0;i<30;i++){
+      c.fillStyle=grass?`rgba(${70+r()*40|0},${90+r()*40|0},${40+r()*20|0},.35)`:`rgba(${60+r()*40|0},${85+r()*40|0},${40+r()*20|0},.55)`
+      c.beginPath();c.ellipse(r()*w,r()*h,10+r()*40,8+r()*30,r()*3,0,7);c.fill()
+    }
+    for(let i=0;i<4000;i++){
+      const v=r()
+      c.fillStyle=grass?`rgba(${40+v*60|0},${60+v*70|0},${25+v*30|0},.6)`:(v<.6?`rgba(${120+v*80|0},${110+v*70|0},${95+v*60|0},.6)`:`rgba(60,80,40,.5)`)
+      if(grass)c.fillRect(r()*w,r()*h,1,3+r()*4);else c.fillRect(r()*w,r()*h,1+r()*2,1+r()*2)
+    }
+  },{repeat:true,rough:.95}))
+}
+
+// Checkerboard vinyl tiles (the footbridge corridor).
+export function checker(a:string,b:string,o:{indoor?:boolean}={}){
+  return cached('ck'+a+b,()=>canvasMat(128,128,(c,w,h)=>{
+    for(let y=0;y<2;y++)for(let x=0;x<2;x++){c.fillStyle=(x+y)%2?a:b;c.fillRect(x*w/2,y*h/2,w/2,h/2)}
+    speckle(c,w,h,500,.06,2)
+  },{repeat:true,rough:.35,indoor:o.indoor}))
 }
 
 // Plain grey concrete with fine speckle and faint form joints (the photo
@@ -138,6 +245,58 @@ export function ground(parent:T.Object3D,m:T.Material,x0:number,z0:number,x1:num
   // UVs in world metres so neighbouring patches line up.
   const p=g.attributes.position,uv=g.attributes.uv
   for(let i=0;i<p.count;i++)uv.setXY(i,p.getX(i)/tile,-p.getZ(i)/tile)
+  const mesh=new T.Mesh(g,m)
+  parent.add(mesh)
+  return mesh
+}
+
+// A hipped roof over [x0,x1]x[z0,z1] from eaves height y, ridge along the
+// longer side. Top faces only; an underside soffit can be added with `under`.
+export function hipRoof(parent:T.Object3D,m:T.Material,x0:number,z0:number,x1:number,z1:number,y:number,rise:number,
+  under?:T.Material,thick=.12){
+  const w=x1-x0,d=z1-z0,cx=(x0+x1)/2,cz=(z0+z1)/2
+  const alongZ=d>=w
+  const h=(alongZ?w:d)/2
+  // Ridge end points.
+  const ra=alongZ?[cx,z0+h]:[x0+h,cz],rb=alongZ?[cx,z1-h]:[x1-h,cz]
+  const top=y+rise
+  const P=(x:number,yy:number,z:number)=>new T.Vector3(x,yy,z)
+  const A=P(x0,y,z0),B=P(x1,y,z0),C=P(x1,y,z1),D=P(x0,y,z1)
+  const R1=P(ra[0],top,ra[1]),R2=P(rb[0],top,rb[1])
+  const tris:T.Vector3[][]=alongZ
+    ?[[A,R1,B],[B,R1,R2],[B,R2,C],[C,R2,D],[D,R2,R1],[D,R1,A]]
+    :[[A,R1,D],[A,B,R2],[A,R2,R1],[B,C,R2],[C,D,R1],[C,R1,R2]]
+  const pos:number[]=[],uv:number[]=[]
+  for(const t of tris){
+    // Make every face look up.
+    const n=new T.Vector3().subVectors(t[1],t[0]).cross(new T.Vector3().subVectors(t[2],t[0]))
+    const tt=n.y<0?[t[0],t[2],t[1]]:t
+    for(const p of tt){pos.push(p.x,p.y+thick,p.z)
+      // UVs along the slope: x/z along the eave, the other across.
+      uv.push((Math.abs(n.x)>Math.abs(n.z)?p.z:p.x)/2,(p.y-y)/1.2+(Math.abs(n.x)>Math.abs(n.z)?p.x:p.z)/2*0)}
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  g.computeVertexNormals()
+  parent.add(new T.Mesh(g,m))
+  // Fascia all round and a soffit underneath.
+  const fascia=under??m
+  box(parent,fascia,cx,y+thick/2,z0,w,thick+.04,.04);box(parent,fascia,cx,y+thick/2,z1,w,thick+.04,.04)
+  box(parent,fascia,x0,y+thick/2,cz,.04,thick+.04,d);box(parent,fascia,x1,y+thick/2,cz,.04,thick+.04,d)
+  if(under)box(parent,under,cx,y-.01,cz,w-.05,.02,d-.05,{step:2})
+}
+
+// A flat slab with an arched opening (for porches): width w, height h, the
+// opening ow x oh with round top corners of radius r, extruded by depth.
+export function archWall(parent:T.Object3D,m:T.Material,w:number,h:number,ow:number,oh:number,r:number,depth:number){
+  const s=new T.Shape()
+  s.moveTo(-w/2,0);s.lineTo(-ow/2,0);s.lineTo(-ow/2,oh-r)
+  s.quadraticCurveTo(-ow/2,oh,-ow/2+r,oh);s.lineTo(ow/2-r,oh);s.quadraticCurveTo(ow/2,oh,ow/2,oh-r)
+  s.lineTo(ow/2,0);s.lineTo(w/2,0);s.lineTo(w/2,h);s.lineTo(-w/2,h);s.closePath()
+  const g=new T.ExtrudeGeometry(s,{depth,bevelEnabled:false,curveSegments:8})
+  g.translate(0,0,-depth/2)
+  worldUV(g,1.5)
   const mesh=new T.Mesh(g,m)
   parent.add(mesh)
   return mesh

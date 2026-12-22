@@ -2,7 +2,8 @@
 // (-z, toward Toyama) to south (+z, toward Takayama); east is +x, where the
 // station building and the town centre's road are.
 export const RAIL=0.33          // top of the rail
-export const PLAT=1.2           // platform top
+export const PLAT=1.2           // platform top, and the station building's floor
+export const TOWN=1.05          // the town east of the tracks (forecourt, roads)
 export const DECK=5.6           // footbridge floors (about 5.2 m over the rails)
 
 export const T1=0, T2=-4.2, T3=-14.0          // through tracks: 1, 2, 3
@@ -14,7 +15,7 @@ export const P1={x0:T1+EDGE,x1:7.2,z0:-58,z1:62}
 export const ISL={x0:T3+EDGE,x1:T2-EDGE,z0:-52,z1:50}
 
 // Station building.
-export const BLD={x0:7.2,x1:19.2,z0:-9,z1:9}
+export const BLD={x0:7.2,x1:17.4,z0:-10,z1:10}
 
 // Footbridge inside the station, between platform 1 and the island.
 export const FB={z0:-25.3,z1:-22.7,stairLen:7.8,stairW:2.0}

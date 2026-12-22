@@ -14,3 +14,8 @@ norio/tokyo-platform で使われていたものから選んで縮小してい�
 
 冬の曇り空（`sky_overcast.bin`）は `bake/sky.mjs` が作るものです。
 瓦、漆喰、杉板、点字ブロック、駅名標などの模様は `scene/` のコードが Canvas に描いています。
+
+## 参考にした写真（このリポジトリには含みません）
+
+駅舎・跨線橋・待合室の形と色は、Wikimedia Commons の [Category:Hida-Furukawa Station](https://commons.wikimedia.org/wiki/Category:Hida-Furukawa_Station) などの写真
+（kahusi、Asturio Cantabrio ほかの各作者、CC BY / CC BY-SA）を見て作りました。

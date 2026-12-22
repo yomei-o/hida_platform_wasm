@@ -1,76 +1,12 @@
 // The station: wooden building with a tiled gable roof, platform canopies,
 // the footbridge to the island platform, and the public footbridge to the north.
 import * as T from 'three'
-import { concrete, box, span, gable, mat, canvasMat, floor, stairsX, stairsZ, block, ground, type Season } from './kit'
-import { PLAT, DECK, P1, ISL, BLD, FB, FB_P1X, FB_ISLX, NB, T1 } from './layout'
-
-const FONT='"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans CJK JP","Noto Sans JP","Yu Gothic",sans-serif'
-
+import { concrete, box, span, gable, mat, canvasMat, floor, stairsX, stairsZ, block, plaster, siding, checker, FONT, type Season } from './kit'
+import { buildBuilding, wall } from './building'
+import { PLAT, DECK, TOWN, P1, ISL, BLD, FB, FB_P1X, FB_ISLX, NB, T1 } from './layout'
 type Opening={a:number,b:number,y0:number,y1:number}
-// A wall along z (at x) or along x (at z), from y0 to y1, with openings
-// (a..b along the wall, y0..y1 above the wall's foot). Glass fills windows.
-function wall(g:T.Group,m:T.Material,alongZ:boolean,at:number,a:number,b:number,y0:number,y1:number,t:number,
-  open:Opening[],glass?:T.Material){
-  const piece=(p:number,q:number,ya:number,yb:number,mm:T.Material,th=t)=>{
-    if(q-p<.01||yb-ya<.01)return
-    if(alongZ)box(g,mm,at,(ya+yb)/2,(p+q)/2,th,yb-ya,q-p,{tile:1.5})
-    else box(g,mm,(p+q)/2,(ya+yb)/2,at,q-p,yb-ya,th,{tile:1.5})
-  }
-  const os=[...open].sort((x,y)=>x.a-y.a)
-  let p=a
-  for(const o of os){
-    piece(p,o.a,y0,y1,m)
-    piece(o.a,o.b,y0,y0+o.y0,m)
-    piece(o.a,o.b,y0+o.y1,y1,m)
-    if(glass&&o.y0>.05)piece(o.a,o.b,y0+o.y0,y0+o.y1,glass,.03)
-    p=o.b
-  }
-  piece(p,b,y0,y1,m)
-}
 
-function tileRoof(season:Season){
-  if(season==='winter')return mat(0xf3f6fa,{rough:.95})
-  // Dark grey kawara: rows of rounded tiles.
-  return canvasMat(128,128,(c,w,h)=>{
-    c.fillStyle='#3b3f45';c.fillRect(0,0,w,h)
-    for(let y=0;y<h;y+=16){
-      const g=c.createLinearGradient(0,y,0,y+16)
-      g.addColorStop(0,'#5a5f66');g.addColorStop(.7,'#3a3e44');g.addColorStop(1,'#25282c')
-      c.fillStyle=g;c.fillRect(0,y,w,16)
-    }
-    c.fillStyle='rgba(0,0,0,.25)'
-    for(let x=0;x<w;x+=16)c.fillRect(x,0,2,h)
-  },{repeat:true,rough:.55})
-}
 
-function plaster(){
-  return canvasMat(64,64,(c,w,h)=>{
-    c.fillStyle='#ece8de';c.fillRect(0,0,w,h)
-    for(let i=0;i<300;i++){c.fillStyle=`rgba(${120+Math.random()*60|0},${110+Math.random()*50|0},90,.05)`;c.fillRect(Math.random()*w,Math.random()*h,2,2)}
-  },{repeat:true,rough:.9})
-}
-
-function boards(){
-  // Dark stained cedar boards (lower walls, fascia).
-  return canvasMat(64,128,(c,w,h)=>{
-    c.fillStyle='#4a3626';c.fillRect(0,0,w,h)
-    for(let x=0;x<w;x+=16){c.fillStyle='rgba(0,0,0,.35)';c.fillRect(x,0,1.5,h);c.fillStyle='rgba(255,220,180,.06)';c.fillRect(x+3,0,4,h)}
-  },{repeat:true,rough:.8})
-}
-
-function stationName(){
-  // The board over the entrance: the station's name, as on the building.
-  return canvasMat(1024,192,(c,w,h)=>{
-    c.fillStyle='#2e2219';c.fillRect(0,0,w,h)
-    c.strokeStyle='#b8925a';c.lineWidth=6;c.strokeRect(10,10,w-20,h-20)
-    c.fillStyle='#f4ead2';c.textAlign='center';c.textBaseline='middle'
-    c.font=`600 118px ${FONT}`
-    c.fillText('飛驒古川駅',w/2,h/2+6)
-  },{rough:.6})
-}
-
-// Station name board (駅名標), seen from the track side; left/right are the
-// neighbouring stations as a person facing the board sees them.
 function nameBoard(left:[string,string],right:[string,string]){
   return canvasMat(1024,448,(c,w,h)=>{
     c.fillStyle='#fbfbf8';c.fillRect(0,0,w,h)
@@ -99,93 +35,6 @@ function hangingSign(text:string,sub:string){
 }
 
 function lampMat(){return mat(0xf4f1e6,{emissive:0xfff1d6,glow:2.6,lamp:true,rough:.4})}
-
-// ---- the building
-function building(g:T.Group,season:Season){
-  const {x0,x1,z0,z1}=BLD
-  const pl=plaster(),wood=boards(),beam=mat(0x3a2a1e,{rough:.75})
-  const stone=concrete('#a3a09a')
-  const glass=mat(0x9fb6c4,{opacity:.32,rough:.1,metal:.2,emissive:0xffd9a0,glow:.9,lamp:true})
-  // Foundation up to the floor (level with platform 1).
-  span(g,stone,x0,0,z0,x1,PLAT,z1,2)
-  const top=PLAT+3.6, t=.2
-  // West wall: the gate to platform 1; east: the entrance; windows all round.
-  const W=(a:number,b:number):Opening=>({a,b,y0:.95,y1:2.25})
-  wall(g,pl,true,x0+t/2,z0,z1,PLAT,top,t,[W(-7.5,-4.5),{a:-2.2,b:2.2,y0:0,y1:2.7},W(4.5,7.5)],glass)
-  wall(g,pl,true,x1-t/2,z0,z1,PLAT,top,t,[W(-7.5,-4.5),{a:-2.6,b:2.6,y0:0,y1:2.7},W(4.5,7.5)],glass)
-  wall(g,pl,false,z0+t/2,x0+t,x1-t,PLAT,top,t,[W(10,13),W(14.5,17.5)],glass)
-  wall(g,pl,false,z1-t/2,x0+t,x1-t,PLAT,top,t,[W(9,12),W(14,17)],glass)
-  // Half-timbering: dark posts and beams, cedar boards below the windows.
-  for(const x of [x0-.02,x1+.02])for(let z=z0;z<=z1+.01;z+=3){
-    if(Math.abs(z)<2.7)continue
-    box(g,beam,x,PLAT+1.8,z,.08,3.6,.16)
-  }
-  for(const z of [z0-.02,z1+.02])for(let x=x0;x<=x1+.01;x+=3)box(g,beam,x,PLAT+1.8,z,.16,3.6,.08)
-  for(const [x,y] of [[x0-.03,top-.1],[x1+.03,top-.1],[x0-.03,PLAT+.9],[x1+.03,PLAT+.9]])
-    for(const [a,b] of [[z0,-2.6],[2.6,z1]])box(g,beam,x,y,(a+b)/2,.08,.16,b-a)
-  for(const z of [z0-.03,z1+.03]){box(g,beam,(x0+x1)/2,top-.1,z,x1-x0,.16,.08);box(g,beam,(x0+x1)/2,PLAT+.9,z,x1-x0,.16,.08)}
-  for(const x of [x0-.025,x1+.025])for(const [a,b] of [[z0,-2.6],[2.6,z1]])
-    box(g,wood,x,PLAT+.45,(a+b)/2,.05,.9,b-a,{tile:1})
-  for(const z of [z0-.025,z1+.025])box(g,wood,(x0+x1)/2,PLAT+.45,z,x1-x0,.9,.05,{tile:1})
-  // Roof: ridge along the tracks, deep eaves.
-  const roof=tileRoof(season)
-  gable(g,roof,(x0+x1)/2,top,(z0+z1)/2,x1-x0+2.0,z1-z0+2.0,2.7,{under:pl,overhang:1,thick:season==='winter'?.3:.14})
-  box(g,season==='winter'?roof:mat(0x2a2d31,{rough:.5}),(x0+x1)/2,top+2.78,(z0+z1)/2,.35,.22,z1-z0+2.0)
-  // Soffit under the eaves.
-  for(const s of [-1,1])box(g,wood,s<0?x0-.5:x1+.5,top-.02,(z0+z1)/2,1.0,.04,z1-z0+2,{tile:1})
-  // Entrance porch with the name board.
-  const px0=x1,px1=x1+3.2
-  for(const z of [-3.2,3.2])box(g,beam,px1-.2,PLAT/2+1.55,z,.22,PLAT+3.1,.22)
-  gable(g,roof,(px0+px1)/2+.2,PLAT+3.1,0,7.6,4.0,1.3,{alongX:true,under:pl,overhang:.1})
-  box(g,stationName(),x1+.12,top-.62,0,.05,.95,5.0)
-  // Steps from the porch down to the forecourt.
-  const stepM=concrete('#b2afa9',false)
-  const nS=7
-  for(let i=0;i<nS;i++){
-    const h=PLAT*(nS-i)/nS
-    box(g,stepM,x1+.15+i*.32+.16,h/2,0,.32,h,5.6,{tile:2})
-  }
-  stairsX(x1,x1+.3+nS*.32,-2.5,2.5,PLAT,0)
-  block(x1,-2.8,x1+.3+(nS-1)*.32,2.8,-.1,.1)
-  // Inside: one waiting room. Floor tiles, ceiling, lights, ticket window.
-  const tiles=canvasMat(128,128,(c,w,h)=>{
-    c.fillStyle='#b9b2a6';c.fillRect(0,0,w,h)
-    c.fillStyle='#a59d90';c.fillRect(0,0,w/2,h/2);c.fillRect(w/2,h/2,w/2,h/2)
-    c.strokeStyle='#8c8578';c.lineWidth=2;c.strokeRect(0,0,w,h)
-  },{repeat:true,rough:.5,indoor:true})
-  const fl=ground(g,tiles,x0+t,z0+t,x1-t,z1-t,PLAT+.005,1.2,1)
-  void fl
-  const ceil=mat(0xe9e6df,{rough:.9,indoor:true,side:T.BackSide})
-  box(g,ceil,(x0+x1)/2,top-.25,(z0+z1)/2,x1-x0-.4,.06,z1-z0-.4)
-  const tube=lampMat()
-  for(let x=x0+2.5;x<x1-1;x+=3.5)for(let z=z0+3;z<z1-1;z+=4)box(g,tube,x,top-.3,z,.18,.05,1.3)
-  // Inner wall faces: lit by the room lights.
-  const inner=mat(0xe4dfd4,{rough:.9,indoor:true})
-  void inner
-  const counter=mat(0x6a4d36,{rough:.6,indoor:true})
-  box(g,counter,x0+3.2,PLAT+.55,z0+1.1,4.5,1.1,1.6)
-  box(g,mat(0xdcd6c8,{rough:.6,indoor:true}),x0+3.2,PLAT+2.0,z0+.35,4.5,1.8,.1)
-  block(x0+.9,z0,x0+5.5,z0+2.0,PLAT-.1,PLAT+.1)
-  // Benches along the north and south walls.
-  const seat=mat(0x8a6a48,{rough:.6,indoor:true})
-  for(const z of [z0+.6,z1-.6]){
-    if(z<0)continue
-    box(g,seat,(x0+x1)/2+2,PLAT+.42,z,6,.08,.45);box(g,seat,(x0+x1)/2+2,PLAT+.21,z,5.8,.42,.3)
-    block((x0+x1)/2-1.2,z-.4,(x0+x1)/2+5.2,z+.4,PLAT-.1,PLAT+.1)
-  }
-  // Timetable board and a clock over the platform gate.
-  box(g,canvasMat(256,192,(c,w,h)=>{
-    c.fillStyle='#1c2a3a';c.fillRect(0,0,w,h)
-    c.fillStyle='#f0e6c8';c.font=`600 22px ${FONT}`;c.fillText('時刻表  高山本線',12,30)
-    c.font=`400 16px ${FONT}`
-    const rows=['6:12 普通 富山','7:03 特急ひだ 名古屋','8:41 普通 猪谷','10:15 特急ひだ 富山','12:30 普通 高山','15:02 特急ひだ 大阪']
-    rows.forEach((r,i)=>c.fillText(r,16,62+i*21))
-  },{indoor:true,glow:.25}),x0+.24,PLAT+2.0,-4.0,.04,1.2,1.6)
-  // Walking: the room, the gate to platform 1, the entrance.
-  floor(x0+.35,z0+.35,x1-.35,z1-.35,PLAT)
-  floor(P1.x1-.5,-2.0,x0+.5,2.0,PLAT)
-  floor(x1-.5,-2.4,x1+.45,2.4,PLAT)
-}
 
 // ---- canopies over the platforms
 function canopy(g:T.Group,x0:number,x1:number,z0:number,z1:number,posts:number[],y:number,season:Season){
@@ -228,15 +77,15 @@ function stairFlight(g:T.Group,axis:'x'|'z',c:number,a:number,b:number,ya:number
 }
 
 function footbridge(g:T.Group,season:Season){
-  const panel=mat(0xd9dccd,{rough:.6,metal:.2})
-  const frame=mat(0x58656a,{rough:.5,metal:.5})
+  const panel=siding('#e4dfd0',14)
+  const frame=mat(0x3d4246,{rough:.5,metal:.5})
   const glass=mat(0xa8bcc8,{opacity:.28,rough:.08,metal:.2})
-  const floorM=concrete('#9a9893',false)
-  const roof=season==='winter'?mat(0xf2f5f9,{rough:.95}):mat(0x5a6466,{map:'corrugated_iron',rough:.5,metal:.4})
+  const floorM=checker('#5b4636','#cdbf9f')
+  const roof=season==='winter'?mat(0xf2f5f9,{rough:.95}):siding('#4f7a62',10,{roof:true})
   const xa=FB_ISLX-1.2,xb=FB_P1X+1.2,{z0,z1}=FB
   // Deck and girders.
   span(g,frame,xa,DECK-.45,z0,xb,DECK-.12,z1)
-  span(g,floorM,xa,DECK-.12,z0+.05,xb,DECK,z1-.05,1.5)
+  span(g,floorM,xa,DECK-.12,z0+.05,xb,DECK,z1-.05,.9)
   // Walls: solid below, windows above, a shallow gable on top.
   const top=DECK+2.6
   for(const z of [z0,z1]){
@@ -245,10 +94,20 @@ function footbridge(g:T.Group,season:Season){
     // Stair openings on the south side.
     const stairs=z===z1?[{a:FB_P1X-1,b:FB_P1X+1,y0:0,y1:2.4},{a:FB_ISLX-1,b:FB_ISLX+1,y0:0,y1:2.4}]:[]
     const os=open.filter(o=>!stairs.some(s=>o.b>s.a-.1&&o.a<s.b+.1)).concat(stairs)
-    wall(g,panel,false,z,xa,xb,DECK,top,.08,os,glass)
+    wall(g,panel,false,z,xa,xb,DECK,top,.08,os)
+    for(const o of os)if(o.y0>0){
+      box(g,glass,(o.a+o.b)/2,DECK+(o.y0+o.y1)/2,z,o.b-o.a,o.y1-o.y0,.03)
+      box(g,frame,(o.a+o.b)/2,DECK+o.y0,z,o.b-o.a+.08,.06,.12);box(g,frame,(o.a+o.b)/2,DECK+o.y1,z,o.b-o.a+.08,.06,.12)
+      box(g,frame,o.a,DECK+(o.y0+o.y1)/2,z,.06,o.y1-o.y0,.12);box(g,frame,o.b,DECK+(o.y0+o.y1)/2,z,.06,o.y1-o.y0,.12)
+    }
+    // White inner lining and a handrail, as inside the real one.
+    const inner=plaster('#f1efe8')
+    const s=z===z0?1:-1
+    wall(g,inner,false,z+s*.06,xa+.1,xb-.1,DECK,top,.02,os)
+    box(g,mat(0x9a9d9f,{rough:.4,metal:.6}),(xa+xb)/2,DECK+.85,z+s*.12,xb-xa-.3,.05,.05)
   }
-  wall(g,panel,true,xa,z0,z1,DECK,top,.08,[{a:-24.6,b:-23.4,y0:1.1,y1:2.15}],glass)
-  wall(g,panel,true,xb,z0,z1,DECK,top,.08,[{a:-24.6,b:-23.4,y0:1.1,y1:2.15}],glass)
+  wall(g,panel,true,xa,z0,z1,DECK,top,.08,[{a:-24.6,b:-23.4,y0:1.1,y1:2.15}])
+  wall(g,panel,true,xb,z0,z1,DECK,top,.08,[{a:-24.6,b:-23.4,y0:1.1,y1:2.15}])
   gable(g,roof,(xa+xb)/2,top,(z0+z1)/2,z1-z0+.6,xb-xa+.4,.5,{alongX:true,under:panel,overhang:.2})
   box(g,mat(0xe2e2dc,{rough:.8}),(xa+xb)/2,top-.02,(z0+z1)/2,xb-xa-.1,.03,z1-z0-.1)
   const tube=lampMat()
@@ -315,14 +174,15 @@ function northBridge(g:T.Group,season:Season){
   const flights=(dir:number)=>{
     const a0=dir>0?x1:x0
     const a1=a0+dir*flight,b0=a1+dir*landing,b1=b0+dir*flight
-    const mid=DECK/2
+    const foot=dir>0?TOWN:0
+    const mid=(DECK+foot)/2
     stairFlight(g,'x',zc,a0,a1,DECK,mid,2.2,stepM,steel)
     span(g,stepM,a1,mid-.2,z0+.1,b0,mid,z1-.1)
-    stairFlight(g,'x',zc,b0,b1,mid,0,2.2,stepM,steel)
+    stairFlight(g,'x',zc,b0,b1,mid,foot,2.2,stepM,steel)
     box(g,steel,(a1+b0)/2,(mid-.2)/2,zc,.4,mid-.2,1.6)
     for(const z of [z0+.08,z1-.08]){
-      const L=Math.hypot(flight,mid),ang=Math.atan2(-dir*mid,flight)
-      for(const [p,q,y] of [[a0,a1,DECK-mid/2],[b0,b1,mid/2]] as [number,number,number][]){
+      const L=Math.hypot(flight,DECK-mid),ang=Math.atan2(-dir*(DECK-mid),flight)
+      for(const [p,q,y] of [[a0,a1,(DECK+mid)/2],[b0,b1,(mid+foot)/2]] as [number,number,number][]){
         box(g,steel,(p+q)/2,y+1.0,z,L,.06,.08,{rz:ang})
         const m=box(g,mesh,(p+q)/2,y+.55,z,L,1.0,.01,{rz:ang})
         const uv=m.geometry.attributes.uv,pp=m.geometry.attributes.position
@@ -332,7 +192,7 @@ function northBridge(g:T.Group,season:Season){
     }
     stairsX(a0,a1,z0+.4,z1-.4,DECK,mid)
     floor(Math.min(a1,b0)-.05,z0+.4,Math.max(a1,b0)+.05,z1-.4,mid)
-    stairsX(b0,b1,z0+.4,z1-.4,mid,0)
+    stairsX(b0,b1,z0+.4,z1-.4,mid,foot)
   }
   flights(1);flights(-1)
   floor(x0-.05,z0+.35,x1+.05,z1-.35,DECK)
@@ -419,7 +279,7 @@ function platformThings(g:T.Group,season:Season){
 }
 
 export function buildStation(g:T.Group,season:Season){
-  building(g,season)
+  buildBuilding(g,season)
   canopy(g,P1.x0+.3,BLD.x0,-12,20,[P1.x0+2.0],PLAT+3.3,season)
   canopy(g,ISL.x0+.2,ISL.x1-.2,-12,12,[(ISL.x0+ISL.x1)/2],PLAT+3.3,season)
   footbridge(g,season)
