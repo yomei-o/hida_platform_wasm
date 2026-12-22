@@ -63,6 +63,7 @@ struct Material {
   bool organic=false;
   bool thin=false;     // grass: thinned with distance
   bool indoor=false;   // lit by the room lights as well as the sky
+  bool canopy=false;   // aerial photo: forest pixels get tree crowns (render.cpp canopyShade)
   bool cutout() const { return alphaTest>0; }
   bool blend() const { return (flags&M_TRANSPARENT)!=0; }
 };

@@ -176,6 +176,7 @@ int addMaterial(Scene& s,const float f[10],const int maps[3],uint32_t flags,cons
   m.organic=jsonTrue(info,"organic");
   m.thin=m.organic&&m.finish=="grass";
   m.indoor=jsonTrue(info,"indoor");
+  m.canopy=jsonTrue(info,"canopy");
   s.materials.push_back(m);
   return (int)s.materials.size()-1;
 }
@@ -298,7 +299,7 @@ static void setupEra(Era& e) {
     // same direction the WebGL viewer turns its sky to; bake/gi.mjs too).
     e.sun=normalize({-.709f,.5f,.497f});e.sunPower={10.2f,9.0f,7.4f};
     // Matched to the WebGL viewer (ACES, sky light from the same panorama).
-    e.fog={.7f,.77f,.85f};e.fogDensity=.00028f;e.exposure=.95f;e.grade=0;e.skyGain=1.45f;
+    e.fog={.58f,.68f,.84f};e.fogDensity=.0003f;e.exposure=.95f;e.grade=0;e.skyGain=1.45f;
     // The backdrop as bright as the light it gives (skyGain), and bluer: in
     // the photo the sky is a clear pale blue, brighter than the white walls.
     e.skyView=1.45f;e.skySat=1.35f;

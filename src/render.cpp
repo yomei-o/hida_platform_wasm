@@ -95,6 +95,8 @@ struct DrawCtx {
   float shadowPerDepth;  // half a pixel's footprint in shadow texels, per metre of depth
   float texelM;          // one shadow texel in metres
   uint8_t dynamic;       // moving object (the train): no history reuse
+  bool canopy=false;     // forest crowns on the aerial photo
+  float pixM=0;          // one pixel's footprint in metres, per metre of depth
   // Per-pixel reflections for smooth surfaces (glass, metal, paint): the sky
   // seen in the mirror direction and the sun's highlight (GGX), as in
   // kamakura_crossing_wasm. Rough surfaces keep their per-vertex light only.
@@ -107,6 +109,35 @@ struct DrawCtx {
   int tilesW;
   long long* counters;  // tested, shaded, setups
 };
+
+// Tree crowns on the forested slopes (the aerial photo is ~5 m a texel and
+// mip-blurred at a distance, so the canopy read as felt): value noise in
+// world space, a few metres across, lit tops and dark gaps, with a little
+// relief toward the sun. Only on dark green texels; it fades out where a
+// pixel covers more than a couple of metres (it would only shimmer).
+// viewer/main.ts has the same in GLSL.
+inline float vhash(int i,int j){
+  uint32_t h=(uint32_t)i*1597334677u^(uint32_t)j*3812015801u;
+  h^=h>>16;h*=2246822519u;h^=h>>13;
+  return (h&65535)/65535.f;
+}
+inline float vnoise(float x,float y){
+  float fi=std::floor(x),fj=std::floor(y);
+  int i=(int)fi,j=(int)fj;
+  float fx=x-fi,fy=y-fj;fx=fx*fx*(3-2*fx);fy=fy*fy*(3-2*fy);
+  float a=vhash(i,j),b=vhash(i+1,j),c=vhash(i,j+1),d=vhash(i+1,j+1);
+  return a+(b-a)*fx+(c-a)*fy+(a-b-c+d)*fx*fy;
+}
+inline float canopyShade(float x,float z,float sx,float sz,float r,float g,float b,float footM){
+  float wg=std::clamp((g-std::max(r,b))/(g+1e-4f)*3,0.f,1.f)*std::clamp((.25f-(r*.2126f+g*.7152f+b*.0722f))/.1f,0.f,1.f);
+  float amp=wg*std::clamp(1-(footM-1.2f)/2.5f,0.f,1.f);
+  if(amp<=0)return 1;
+  float n=.65f*vnoise(x*.22f,z*.22f)+.35f*vnoise(x*.09f+17,z*.09f+5);
+  float lit=vnoise((x+sx*1.6f)*.22f,(z+sz*1.6f)*.22f)-vnoise(x*.22f,z*.22f);
+  float t=std::clamp((n-.2f)/.6f,0.f,1.f);t=t*t*(3-2*t);
+  float f=.4f+1.2f*t+lit*.9f;
+  return 1+(std::max(.15f,f)-1)*amp;
+}
 
 inline float shadowTap(const Shadow& s,float lx,float ly,float z) {
   float fx=lx-.5f,fy=ly-.5f;
@@ -225,6 +256,10 @@ void rasterTri(DrawCtx& c,const SV& v0,const SV& v1,const SV& v2) {
         else if(etex){Sample e=sampleTex(*etex,u,v,lod);er=e.r;eg=e.g;eb=e.b;}
       }
       if(c.cutout&&al<c.alphaTest)continue;
+      if(c.canopy){
+        float k=canopyShade(a[A_WX]*w,a[A_WZ]*w,c.era->sun.x,c.era->sun.z,r,g,b,w*c.pixM);
+        r*=k;g*=k;b*=k;
+      }
       float cr,cg,cb;
       if(c.basic){cr=r*a[A_AR]*w;cg=g*a[A_AG]*w;cb=b*a[A_AB]*w;}
       else{
@@ -412,6 +447,7 @@ void drawBand(const View& V,Frame& f,int y0,int y1,DrawStats& st,long long* coun
       c.shadowPerDepth=texPerM*2/(V.fy*H)*.5f;
       c.texelM=1/texPerM;
     }
+    c.canopy=m.canopy;c.era=&e;c.pixM=2/(V.fy*H);
     c.dynamic=(it.off.x!=0||it.off.y!=0||it.off.z!=0)?1:0;
     c.y0=y0;c.y1=y1;c.tileDirty=dirty.data();c.tilesW=tilesW;c.counters=counters;
     bool cullBack=!(m.flags&M_DOUBLE);

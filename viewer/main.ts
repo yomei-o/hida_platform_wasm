@@ -78,7 +78,7 @@ async function main(){
   Object.assign(sun.shadow.camera,{left:-S,right:S,top:S,bottom:-S,near:1,far:900})
   sun.shadow.bias=-.0005;sun.shadow.normalBias=.08
   scene.add(sun,sun.target)
-  scene.fog=new T.FogExp2(0xb4c4d4,.00016)
+  scene.fog=new T.FogExp2(0xa3b9d6,.00028)   // aerial perspective on the ridges
 
   scene.add(world,train)
   if(params.get('gi')!=='0'){

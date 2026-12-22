@@ -47,7 +47,7 @@ export function applyGI(root:T.Object3D,gi:GI,scale:number){
     const m=o.material as T.Material
     if(!(m instanceof T.MeshStandardMaterial)||done.has(m))return
     done.add(m)
-    const prev=m.onBeforeCompile
+    const prev=m.onBeforeCompile,pk=m.customProgramCacheKey()
     m.onBeforeCompile=(s,r)=>{
       prev?.call(m,s,r)
       Object.assign(s.uniforms,uniforms)
@@ -87,7 +87,7 @@ export function applyGI(root:T.Object3D,gi:GI,scale:number){
           }
         }`)
     }
-    m.customProgramCacheKey=()=>'gi'
+    m.customProgramCacheKey=()=>'gi'+pk
     m.needsUpdate=true
   })
   return done.size

@@ -88,7 +88,7 @@ export function processPhoto(src:CanvasImageSource&{width:number,height:number},
   ctx.drawImage(src as CanvasImageSource,0,0)
   const im=ctx.getImageData(0,0,W,H),d=im.data
   const L=new Float32Array(256);for(let i=0;i<256;i++)L[i]=lin(i)
-  const deep=[.030,.055,.026],mid=[.075,.12,.045],young=[.16,.23,.07]
+  const deep=[.018,.036,.020],mid=[.045,.080,.032],young=[.11,.17,.05]
   for(let j=0;j<H;j++){
     const z=-half+(j+.5)/H*2*half
     for(let i=0;i<W;i++){
@@ -102,7 +102,11 @@ export function processPhoto(src:CanvasImageSource&{width:number,height:number},
         const n=vn(x*.02,z*.02)*.6+vn(x*.09,z*.09)*.4
         let t=(l*.7+n*.5-.15)/.45;t=t<0?0:t>1?1:t;t=t*t*(3-2*t)
         let k=(n-.62)/.28;k=k<0?0:k>1?1:k;k=k*k*(3-2*k)*.6
-        const f=[0,1,2].map(q=>{const a=deep[q]+(mid[q]-deep[q])*t;return a+(young[q]-a)*k})
+        // Crowns: blotches a few metres across, lit tops and dark gaps, so the
+        // canopy reads as trees and not as green felt.
+        const cr=vn(x*.23,z*.23)*.6+hsh(Math.floor(x/3.5),Math.floor(z/3.5))*.4
+        const lum=.42+cr*1.1
+        const f=[0,1,2].map(q=>{const a=deep[q]+(mid[q]-deep[q])*t;return (a+(young[q]-a)*k)*lum})
         r+=(f[0]-r)*s;gg+=(f[1]-gg)*s;b+=(f[2]-b)*s
       }
       d[o]=srgb(r);d[o+1]=srgb(gg);d[o+2]=srgb(b);d[o+3]=255
@@ -116,7 +120,44 @@ function photoMaterial(c:HTMLCanvasElement,name:string){
   tex.colorSpace=T.SRGBColorSpace
   tex.anisotropy=8
   tex.name=name
-  return new T.MeshStandardMaterial({map:tex,roughness:.95,metalness:0})
+  const m=new T.MeshStandardMaterial({map:tex,roughness:.95,metalness:0})
+  // Tree crowns on the forest texels: the WASM renderer does the same per
+  // pixel (src/render.cpp canopyShade); here for the WebGL viewer.
+  m.userData.canopy=true
+  m.onBeforeCompile=s=>{
+    s.uniforms.canSun={value:new T.Vector2(-.709,.497)}   // the sun's x,z (src/scene.cpp, day)
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vCanW;')
+      .replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvCanW=(modelMatrix*vec4(transformed,1.)).xyz;')
+    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+      varying vec3 vCanW;uniform vec2 canSun;
+      float vhash(ivec2 p){
+        uint h=uint(p.x)*1597334677u^uint(p.y)*3812015801u;
+        h^=h>>16;h*=2246822519u;h^=h>>13;
+        return float(h&65535u)/65535.;
+      }
+      float vnoise(vec2 x){
+        vec2 i=floor(x),f=x-i;f=f*f*(3.-2.*f);ivec2 k=ivec2(i);
+        float a=vhash(k),b=vhash(k+ivec2(1,0)),c=vhash(k+ivec2(0,1)),d=vhash(k+ivec2(1,1));
+        return a+(b-a)*f.x+(c-a)*f.y+(a-b-c+d)*f.x*f.y;
+      }`)
+    .replace('#include <map_fragment>',`#include <map_fragment>
+      {
+        vec3 c=diffuseColor.rgb;
+        float wg=clamp((c.g-max(c.r,c.b))/(c.g+1e-4)*3.,0.,1.)*clamp((.25-dot(c,vec3(.2126,.7152,.0722)))/.1,0.,1.);
+        float footM=length(vViewPosition)*.00055;   // ~ the start view (31 deg, 1000 px)
+        float amp=wg*clamp(1.-(footM-1.2)/2.5,0.,1.);
+        if(amp>0.){
+          vec2 p=vCanW.xz;
+          float n0=vnoise(p*.22);
+          float n=.65*n0+.35*vnoise(p*.09+vec2(17,5));
+          float lit=vnoise((p+canSun*1.6)*.22)-n0;
+          float t=smoothstep(.2,.8,n);
+          diffuseColor.rgb*=1.+(max(.15,.4+1.2*t+lit*.9)-1.)*amp;
+        }
+      }`)
+  }
+  m.customProgramCacheKey=()=>'canopy'
+  return m
 }
 
 export function buildGround(g:Ground,nearPhoto:HTMLCanvasElement,farPhoto:HTMLCanvasElement,detail=1){
