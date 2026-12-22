@@ -22,7 +22,8 @@ const {pos,alb}=await gather()
 log(`${pos.length/9} triangles`)
 
 // Sky panorama (RGBE) as floats.
-const sk=readFileSync(resolve(here,'../docs/sky_summer.bin'))
+// The day panorama with the baked clouds (build/clouds.sh), as the WASM page lights with.
+const sk=readFileSync(resolve(here,'../assets/sky/sky_summer_2k.bin'))
 const skyW=sk.readUInt32LE(4),skyH=sk.readUInt32LE(8)
 const sky=new SharedArrayBuffer(skyW*skyH*12),sf=new Float32Array(sky)
 let best=0,at=0

@@ -57,6 +57,52 @@ function skyTexture(b:ArrayBuffer,sat=1,polar=0,sunU=0,sunEl=0){
   return t
 }
 
+// The day sky as WASM draws it: clear sky (polariser) under the cloud layer, the panorama
+// above it, then saturation 1.35 and brightness 1.4 (src/scene.cpp skySat, skyView).
+async function cloudSky(pano:T.Texture,sun:T.Vector3){
+  const meta=await (await fetch('../data/clouds_day.json')).json()
+  const layer=await new T.TextureLoader().loadAsync('../data/clouds_day.webp')
+  layer.colorSpace=T.NoColorSpace;layer.premultiplyAlpha=false;layer.generateMipmaps=false
+  layer.minFilter=layer.magFilter=T.LinearFilter;layer.wrapS=T.RepeatWrapping
+  const cb=await bin('../data/clouds_clear.bin'),dv=new DataView(cb)
+  const qw=dv.getUint32(4,true),qh=dv.getUint32(8,true),q=new Float32Array(cb,12,qw*qh*3)
+  const qa=new Float32Array(qw*qh*4);for(let i=0;i<qw*qh;i++){qa[i*4]=q[i*3];qa[i*4+1]=q[i*3+1];qa[i*4+2]=q[i*3+2];qa[i*4+3]=1}
+  const clear=new T.DataTexture(qa,qw,qh,T.RGBAFormat,T.FloatType)
+  clear.magFilter=clear.minFilter=T.LinearFilter;clear.wrapS=T.RepeatWrapping;clear.needsUpdate=true
+  const m=new T.ShaderMaterial({
+    side:T.BackSide,depthWrite:false,fog:false,
+    uniforms:{pano:{value:pano},layer:{value:layer},clear:{value:clear},sun:{value:sun},
+      uSun:{value:.595},e0:{value:meta.e0},e1:{value:meta.e1},S:{value:meta.scale}},
+    vertexShader:`varying vec3 vDir;void main(){vDir=(modelMatrix*vec4(position,0.)).xyz;
+      vec4 p=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);gl_Position=p.xyww;}`,
+    fragmentShader:`precision highp float;varying vec3 vDir;
+      uniform sampler2D pano,layer,clear;uniform vec3 sun;uniform float uSun,e0,e1,S;
+      void main(){
+        vec3 d=normalize(vDir);float el=asin(clamp(d.y,-1.,1.));
+        float u=fract(uSun+(atan(d.z,d.x)-atan(sun.z,sun.x))/6.2831853);
+        vec3 v=texture2D(pano,vec2(u,.5+el/3.14159265)).rgb;
+        float wt=smoothstep(e1-.06,e1,el);
+        if(d.y>0.&&wt<1.)v=mix(texture2D(clear,vec2(u,1.-el/1.5707963)).rgb,v,wt);
+        float m=max(v.r,max(v.g,v.b));if(m>4.)v*=4./m;
+        float ca=dot(d,sun),pol=1.-ca*ca;
+        float blue=clamp((v.b-v.r)/(v.b+1e-4)*2.5,0.,1.);
+        float eh=smoothstep(0.,1.,clamp(d.y/.3,0.,1.));
+        v*=1.-.5*pol*blue*eh;
+        if(el>=e0&&el<=e1){
+          float f=(el-e0)/(e1-e0);   // light in the top half of the image, opacity below
+          vec3 c=texture2D(layer,vec2(u,.5+.5*f)).rgb;float a=texture2D(layer,vec2(u,.5*f)).r;
+          float k=1.-wt;
+          v=v*(1.-a*k)+pow(c,vec3(2.2))*S*k;
+        }
+        float l=dot(v,vec3(.2126,.7152,.0722));
+        v=(vec3(l)+(v-vec3(l))*1.35)*1.0;   // WASM: 1.45 under AgX; ACES here clips sooner
+        gl_FragColor=vec4(v,1.);
+      }`})
+  const mesh=new T.Mesh(new T.SphereGeometry(9000,64,32),m)
+  mesh.frustumCulled=false;mesh.renderOrder=-1
+  return mesh
+}
+
 async function main(){
   const renderer=new T.WebGLRenderer({antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:true})
   renderer.setPixelRatio(Math.min(devicePixelRatio,2))
@@ -73,16 +119,21 @@ async function main(){
   const {world,train,ground}=await loadWorld(browserIO,s=>say('組み立て中: '+s),{normals:true})
   const scene=new T.Scene()
   const sky=skyTexture(skyB)
+  sky.wrapS=T.RepeatWrapping
   // Turn the panorama so its sun stands in the south-west (bearing 235).
   // (The panorama's sun is 48 deg up; the light comes lower, 24 deg, as in WASM.)
   const SUN_U=.5952,SUN_EL=24*Math.PI/180
   const srcAz=(SUN_U-.5)*Math.PI*2
   const want=Math.atan2(.524,-.748)           // azimuth of the wanted sun direction (x,z)
   const rot=srcAz-want
-  scene.background=skyTexture(skyB,1.35,.5,SUN_U,SUN_EL);scene.environment=sky
-  scene.backgroundRotation.set(0,rot,0);scene.environmentRotation.set(0,rot,0)
-  scene.backgroundIntensity=1.4;scene.environmentIntensity=.62
+  scene.environment=sky
+  scene.environmentRotation.set(0,rot,0)
+  scene.environmentIntensity=.62
   const sunDir=new T.Vector3(Math.cos(want)*Math.cos(SUN_EL),Math.sin(SUN_EL),Math.sin(want)*Math.cos(SUN_EL))
+  // The backdrop: the baked clouds (tools/clouds.cpp) over their clear sky, the panorama
+  // (which carries the same clouds, softer) above the layer. As src/render.cpp.
+  const skyDome=await cloudSky(sky,sunDir)
+  scene.add(skyDome)
   const sun=new T.DirectionalLight(0xffdab4,3.5)
   sun.castShadow=params.get('shadow')!=='0'
   sun.shadow.mapSize.set(4096,4096)
@@ -134,7 +185,7 @@ async function main(){
   gtao.updateGtaoMaterial({radius:1.2,distanceExponent:1.4,thickness:1.2,scale:1.0,samples:16})
   gtao.blendIntensity=.9
   if(params.get('ao')!=='0')composer.addPass(gtao)
-  composer.addPass(new UnrealBloomPass(new T.Vector2(innerWidth,innerHeight),.14,.6,1.05))
+  composer.addPass(new UnrealBloomPass(new T.Vector2(innerWidth,innerHeight),.14,.6,2.5))   // the lit clouds must not bleed
   composer.addPass(new OutputPass())
   composer.addPass(new SMAAPass())
 
@@ -167,6 +218,7 @@ async function main(){
     // The shadow box follows what the camera looks at.
     const c=camera.position.clone().addScaledVector(f,S*.7)
     sun.target.position.copy(c);sun.position.copy(c).addScaledVector(sunDir,400)
+    skyDome.position.copy(camera.position)
     composer.render(dt)
     if(++frames===4){document.body.classList.add('ready');(window as any).__ready=true}
     requestAnimationFrame(frame)

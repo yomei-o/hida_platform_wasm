@@ -107,6 +107,20 @@ async function boot(){
       await yieldPage()
     }
   })
+  // The baked clouds of the day sky (optional): light in the top half of the WebP, opacity
+  // in the bottom half (bake/clouds-webp.mjs), unpacked to RGBA for tp_clouds.
+  try{
+    const [meta,img,clear]=await Promise.all([fetch('data/clouds_day.json').then(r=>r.json()),
+      fetch('data/clouds_day.webp').then(r=>r.blob()).then(b=>createImageBitmap(b)),fetchBytes('data/clouds_clear.bin')])
+    const w=meta.w,h=meta.h,cv=document.createElement('canvas');cv.width=w;cv.height=2*h
+    const cx=cv.getContext('2d',{willReadFrequently:true})!;cx.drawImage(img,0,0)
+    const px=cx.getImageData(0,0,w,2*h).data,rgba=new Uint8Array(w*h*4)
+    for(let i=0;i<w*h;i++){const o=i*4;rgba[o]=px[o];rgba[o+1]=px[o+1];rgba[o+2]=px[o+2];rgba[o+3]=px[(w*h+i)*4]}
+    const p=M._malloc(rgba.length),q=M._malloc(clear.length)
+    heapU8().set(rgba,p);heapU8().set(clear,q)
+    M.ccall('tp_clouds','number',['string','number','number','number','number','number','number','number','number'],['day',p,w,h,meta.e0,meta.e1,meta.scale,q,clear.length])
+    M._free(p);M._free(q)
+  }catch(e){console.warn('no clouds',e)}
   // Baked indirect light for the station area (optional).
   try{
     const gi=await fetchBytes('data/gi.bin')

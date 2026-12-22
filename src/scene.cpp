@@ -203,6 +203,54 @@ bool loadSky(const uint8_t* data,size_t size,Sky& sky) {
   return true;
 }
 
+bool loadClouds(Sky& sky,const uint8_t* rgba,int w,int h,float e0,float e1,float scale,
+                const uint8_t* clear,size_t clearSize) {
+  if(clearSize<12||memcmp(clear,"TKCS",4))return false;
+  uint32_t qw,qh;memcpy(&qw,clear+4,4);memcpy(&qh,clear+8,4);
+  if(clearSize!=12+(size_t)qw*qh*12)return false;
+  sky.clear.resize((size_t)qw*qh*3);memcpy(sky.clear.data(),clear+12,sky.clear.size()*4);
+  sky.qw=qw;sky.qh=qh;
+  sky.layer.assign(rgba,rgba+(size_t)w*h*4);
+  sky.cw=w;sky.ch=h;sky.ce0=e0;sky.ce1=e1;sky.cS=scale;
+  return true;
+}
+float Sky::uOf(Vec3 ray,Vec3 sun) const {
+  float u=uSun+(std::atan2(ray.z,ray.x)-std::atan2(sun.z,sun.x))*.15915494f;
+  return u-std::floor(u);
+}
+Vec3 Sky::clearAt(Vec3 ray,Vec3 sun) const {
+  float e=std::asin(std::clamp(ray.y,0.f,1.f));
+  float fx=uOf(ray,sun)*qw-.5f,fy=(1-e*.63661977f)*qh-.5f;
+  int x0=(int)std::floor(fx),y0=std::clamp((int)std::floor(fy),0,qh-2);
+  float ax=fx-x0,ay=std::clamp(fy-y0,0.f,1.f);
+  Vec3 c;
+  for(int k=0;k<4;k++){
+    int dx=k&1,dy=k>>1,x=((x0+dx)%qw+qw)%qw;
+    const float* p=&clear[((size_t)(y0+dy)*qw+x)*3];
+    c=c+Vec3(p[0],p[1],p[2])*((dx?ax:1-ax)*(dy?ay:1-ay));
+  }
+  return c;
+}
+float Sky::cloudAt(Vec3 ray,Vec3 sun,Vec3& light) const {
+  light={0,0,0};
+  float e=std::asin(std::clamp(ray.y,-1.f,1.f));
+  if(e<ce0||e>ce1)return 0;
+  float fx=uOf(ray,sun)*cw-.5f,fy=(ce1-e)/(ce1-ce0)*ch-.5f;
+  int x0=(int)std::floor(fx),y0=std::clamp((int)std::floor(fy),0,ch-2);
+  float ax=fx-x0,ay=std::clamp(fy-y0,0.f,1.f);
+  // decode table for the 1/2.2 colour (light already weighted by the opacity)
+  static const struct D{float t[256];D(){for(int i=0;i<256;i++)t[i]=std::pow(i/255.f,2.2f);}} dec;
+  float A=0;Vec3 L;
+  for(int k=0;k<4;k++){
+    int dx=k&1,dy=k>>1,x=((x0+dx)%cw+cw)%cw;
+    const uint8_t* p=&layer[((size_t)(y0+dy)*cw+x)*4];
+    float wt=(dx?ax:1-ax)*(dy?ay:1-ay);
+    A+=p[3]*(1/255.f)*wt;L=L+Vec3(dec.t[p[0]],dec.t[p[1]],dec.t[p[2]])*wt;
+  }
+  light=L*cS;
+  return A;
+}
+
 static float smoothstep(float a,float b,float x) {
   float t=std::clamp((x-a)/(b-a),0.f,1.f);
   return t*t*(3-2*t);
@@ -302,7 +350,7 @@ static void setupEra(Era& e) {
     e.fog={.56f,.67f,.84f};e.fogDensity=.0002f;e.exposure=.95f;e.grade=0;e.skyGain=1.2f;
     // The backdrop as bright as the light it gives (skyGain), and bluer: in
     // the photo the sky is a clear pale blue, brighter than the white walls.
-    e.skyView=1.45f;e.skySat=1.35f;e.skyPolar=.5f;e.cloudContrast=.8f;
+    e.skyView=1.45f;e.skySat=1.35f;e.skyPolar=.5f;e.cloudContrast=0;
     e.groundAlbedo=.24f;e.indoor={.3f,.29f,.26f};e.lampsOn=false;
     e.glow={.22f,.2f,.17f};e.hazeDist=5000;e.bloom=.08f;e.sat=1.1f;e.contrast=1.06f;
     e.agx=true;e.autoExposure=true;e.aeBias=.5f;

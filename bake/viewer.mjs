@@ -22,6 +22,7 @@ copyFileSync(resolve(here,'../viewer/index.html'),resolve(out,'index.html'))
 // The ground data and textures sit in docs/ for both pages.
 for(const f of readdirSync(resolve(here,'../assets/data')))copyFileSync(resolve(here,'../assets/data',f),resolve(docs,'data',f))
 copyFileSync(resolve(here,'../assets/sky/sky_summer_2k.bin'),resolve(docs,'data/sky_summer_2k.bin'))
+for(const f of ['clouds_day.webp','clouds_day.json','clouds_clear.bin'])copyFileSync(resolve(here,'../assets/sky/'+f),resolve(docs,'data/'+f))
 for(const f of readdirSync(resolve(here,'../assets/surfaces')))copyFileSync(resolve(here,'../assets/surfaces',f),resolve(docs,'textures',f))
 console.log('built docs/three')
 

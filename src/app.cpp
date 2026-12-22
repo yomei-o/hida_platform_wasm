@@ -190,6 +190,11 @@ API int tp_sky(int era,const uint8_t* data,int size,float uSun) {
   k.uSun=uSun;
   return 1;
 }
+// The baked clouds for an era's backdrop (tools/clouds.cpp; web/main.ts unpacks the WebP).
+API int tp_clouds(const char* era,const uint8_t* rgba,int w,int h,float e0,float e1,float S,const uint8_t* clear,int clearSize) {
+  for(auto& e:app->scene.eras)if(e.name==era)return loadClouds(e.sky,rgba,w,h,e0,e1,S,clear,clearSize)?1:0;
+  return 0;
+}
 API int tp_gi(const uint8_t* data,int size) { return app&&loadGI(data,size,app->scene.gi)?1:0; }
 API int tp_era_count() { return app?(int)app->scene.eras.size():0; }
 API int tp_texture(int w,int h,int flags,const char* name,const uint32_t* rgba) {

@@ -106,7 +106,19 @@ struct Sky {
   // The backdrop is drawn untilted (its clouds where the photographer saw
   // them) with the panorama's own sun disc clipped.
   Vec3 at(Vec3 ray,Vec3 sun,bool tilt=true) const;
+  // Volumetric clouds baked offline (tools/clouds.cpp) for the backdrop: a layer of opacity
+  // and in-scattered light from elevation ce0 to ce1, over the clear sky they were lit by.
+  // The panorama above already carries the same clouds (for light); this is the sharp copy.
+  int cw=0,ch=0;float ce0=0,ce1=0,cS=1;
+  std::vector<uint8_t> layer;     // RGBA8: A opacity, RGB = (light / cS)^(1/2.2)
+  int qw=0,qh=0;std::vector<float> clear;   // upper half, rows 90..0 deg, columns u
+  bool hasClouds() const {return cw>0&&qw>0;}
+  float uOf(Vec3 ray,Vec3 sun) const;
+  Vec3 clearAt(Vec3 ray,Vec3 sun) const;
+  float cloudAt(Vec3 ray,Vec3 sun,Vec3& light) const;   // opacity; light = in-scattered
 };
+bool loadClouds(Sky& sky,const uint8_t* rgba,int w,int h,float e0,float e1,float scale,
+                const uint8_t* clear,size_t clearSize);
 
 struct Shadow {
   int w=0,h=0;

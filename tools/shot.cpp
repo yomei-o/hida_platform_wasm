@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <cmath>
 #include <fstream>
 #include <string>
@@ -37,7 +38,7 @@ int main(int argc,char** argv) {
   };
   std::vector<uint8_t> data=readFile(argv[1]);
   tp::Scene scene;
-  struct Ctx{std::string docs;} ctx{docs};
+  struct Ctx{std::string docs,scene;} ctx{docs,argv[1]};
   auto onEras=[](tp::Scene& sc,void* u){
     const std::string& d=((Ctx*)u)->docs;
     for(auto& e:sc.eras){
@@ -46,6 +47,16 @@ int main(int argc,char** argv) {
       auto sk=readFile(d+"/"+skyFile(e.name,us));
       if(!tp::loadSky(sk.data(),sk.size(),e.sky))fprintf(stderr,"sky %s?\n",e.name.c_str());
       e.sky.uSun=us;
+      if(e.name=="day"&&!getenv("NOCLOUDS")){
+        // The baked clouds: the raw layer (.cache, next to scene.bin) and the clear sky.
+        std::string sb=((Ctx*)u)->scene;
+        std::string dir=sb.find('/')==std::string::npos?".":sb.substr(0,sb.rfind('/'));
+        auto L=readFile(dir+"/clouds_day.rgba"),C=readFile(d+"/data/clouds_clear.bin");
+        if(L.size()>24&&!C.empty()){
+          uint32_t w,h;float e0,e1,S;memcpy(&w,&L[4],4);memcpy(&h,&L[8],4);memcpy(&e0,&L[12],4);memcpy(&e1,&L[16],4);memcpy(&S,&L[20],4);
+          if(tp::loadClouds(e.sky,L.data()+24,w,h,e0,e1,S,C.data(),C.size()))printf("clouds %ux%u\n",w,h);
+        }
+      }
     }
   };
   if(!tp::parseScene(data.data(),data.size(),scene,onEras,&ctx)){fprintf(stderr,"%s\n",scene.error.c_str());return 1;}

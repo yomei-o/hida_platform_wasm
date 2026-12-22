@@ -116,6 +116,7 @@ struct DrawCtx {
 // relief toward the sun. Only on dark green texels; it fades out where a
 // pixel covers more than a couple of metres (it would only shimmer).
 // viewer/main.ts has the same in GLSL.
+inline float sstepR(float a,float b,float x){float t=std::clamp((x-a)/(b-a),0.f,1.f);return t*t*(3-2*t);}
 inline float vhash(int i,int j){
   uint32_t h=(uint32_t)i*1597334677u^(uint32_t)j*3812015801u;
   h^=h>>16;h*=2246822519u;h^=h>>13;
@@ -544,7 +545,15 @@ void drawBand(const View& V,Frame& f,int y0,int y1,DrawStats& st,long long* coun
     for(int gy=gy0;gy<=gy1;gy++)for(int gx=gx0;gx<=gx1;gx++){
       float nx=2*(gx*G+.5f)/W-1,ny=1-2*(gy*G+.5f)/H;
       Vec3 ray=normalize(V.right*(nx/V.fx)+V.up*(ny/V.fy)-V.back);
+      // With baked clouds the lattice carries the clear sky (the clouds come per pixel
+      // below), turning into the panorama above the layer.
+      bool cl=e.sky.hasClouds();
       Vec3 v=e.sky.at(ray,e.sun,false);
+      if(cl){
+        float el=std::asin(std::clamp(ray.y,-1.f,1.f));
+        float wt=sstepR(e.sky.ce1-.06f,e.sky.ce1,el);
+        if(wt<1&&ray.y>0)v=e.sky.clearAt(ray,e.sun)*(1-wt)+v*wt;
+      }
       float m=std::max(v.x,std::max(v.y,v.z));
       if(m>4)v=v*(4/m);
       // A polariser: blue sky 90 deg from the sun deepens, the clouds keep
@@ -572,6 +581,16 @@ void drawBand(const View& V,Frame& f,int y0,int y1,DrawStats& st,long long* coun
         const Vec3& a=grid[(size_t)gy*gw+gx];const Vec3& b=grid[(size_t)gy*gw+gx+1];
         const Vec3& c2=grid[(size_t)(gy+1)*gw+gx];const Vec3& d=grid[(size_t)(gy+1)*gw+gx+1];
         Vec3 v=(a*(1-tx)+b*tx)*(1-ty)+(c2*(1-tx)+d*tx)*ty;
+        if(e.sky.hasClouds()){
+          float nx=2*(x+.5f)/W-1,ny=1-2*(y+.5f)/H;
+          Vec3 ray=normalize(V.right*(nx/V.fx)+V.up*(ny/V.fy)-V.back);
+          Vec3 Lc;float A=e.sky.cloudAt(ray,e.sun,Lc);
+          if(A>0){
+            float el=std::asin(std::clamp(ray.y,-1.f,1.f));
+            float k=1-sstepR(e.sky.ce1-.06f,e.sky.ce1,el);
+            v=v*(1-A*k)+Lc*k;
+          }
+        }
         float l=v.x*.2126f+v.y*.7152f+v.z*.0722f;
         v=(Vec3(l,l,l)+(v-Vec3(l,l,l))*e.skySat)*e.skyView;
         float* o=&f.color[i*3];
