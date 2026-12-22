@@ -1052,16 +1052,34 @@ static inline void agx(float c[3]){
   auto mul=[](const float* M,const float* v,float* o){
     for(int k=0;k<3;k++)o[k]=M[k]*v[0]+M[3+k]*v[1]+M[6+k]*v[2];
   };
+  // The curve per channel, tabulated over its log2 domain.
+  static float lut[4097];
+  static bool init=[]{
+    for(int i=0;i<=4096;i++){
+      float x=i/4096.f,x2=x*x,x4=x2*x2;
+      float y=15.5f*x4*x2-40.14f*x4*x+31.96f*x4-6.868f*x2*x+.4298f*x2+.1191f*x-.00232f;
+      lut[i]=std::pow(std::max(y,0.f),1.12f);
+    }
+    return true;
+  }();
+  (void)init;
   float a[3];
   mul(inM,c,a);
   for(float& x:a){
-    x=std::clamp((std::log2(std::max(x,1e-10f))+12.47393f)/16.5f,0.f,1.f);
-    float x2=x*x,x4=x2*x2;
-    x=15.5f*x4*x2-40.14f*x4*x+31.96f*x4-6.868f*x2*x+.4298f*x2+.1191f*x-.00232f;
-    x=std::pow(std::max(x,0.f),1.12f);
+    float t=std::clamp((fastLog2(std::max(x,1e-10f))+12.47393f)*(4096/16.5f),0.f,4095.999f);
+    int i=(int)t;float f=t-i;
+    x=lut[i]+(lut[i+1]-lut[i])*f;
   }
   mul(outM,a,c);
   for(int k=0;k<3;k++)c[k]=std::clamp(c[k],0.f,1.f);
+}
+// Display (sRGB) to linear, tabulated.
+static inline float srgbToLin(float v){
+  static float lut[1025];
+  static bool init=[]{for(int i=0;i<=1024;i++){float x=i/1024.f;lut[i]=x<=.04045f?x/12.92f:std::pow((x+.055f)/1.055f,2.4f);}return true;}();
+  (void)init;
+  float t=std::clamp(v,0.f,1.f)*1024;int i=std::min(1023,(int)t);float f=t-i;
+  return lut[i]+(lut[i+1]-lut[i])*f;
 }
 
 // Meter the frame: log average of luminance, weighted to the centre and a
@@ -1107,7 +1125,7 @@ void tonemap(const Scene& s,int ei,Frame& f) {
       // AgX, then back to linear so the grade below works as before.
       for(int k=0;k<3;k++)o[k]=c[k];
       agx(o);
-      for(int k=0;k<3;k++)o[k]=o[k]<=.04045f?o[k]/12.92f:std::pow((o[k]+.055f)/1.055f,2.4f);
+      for(int k=0;k<3;k++)o[k]=srgbToLin(o[k]);
     }else{
       float Y=c[0]*.24f+c[1]*.68f+c[2]*.08f;
       float t=std::clamp((Y-1)/3,0.f,1.f);t=t*t*(3-2*t)*.09f;
