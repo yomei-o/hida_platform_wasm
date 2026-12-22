@@ -6,10 +6,10 @@ export type Season='summer'|'winter'
 
 // ---- surfaces (CC0 photos, loaded before the build starts)
 const surfaces=new Map<string,T.Texture>()
-export const SURFACES=['asphalt_02','ballast','concrete_floor','concrete_floor_worn_001','concrete_moss',
+export const SURFACES=['asphalt_02','ballast','ballast_light','concrete_floor','concrete_floor_worn_001','concrete_moss',
   'corrugated_iron','forest_floor','rusty_metal_04']
 // Normal maps, for the WebGL viewer only (the software renderer lights per vertex).
-export const NORMALS=['asphalt_02_nor','concrete_floor_nor','corrugated_iron_nor','ballast_light']
+export const NORMALS=['asphalt_02_nor','concrete_floor_nor','corrugated_iron_nor']
 export async function loadSurfaces(read:(name:string)=>Promise<T.Texture>,normals=false){
   for(const n of SURFACES)if(!surfaces.has(n))surfaces.set(n,await read(n))
   if(normals)for(const n of NORMALS)if(!surfaces.has(n))surfaces.set(n,await read(n))

@@ -10,7 +10,7 @@ const here=dirname(fileURLToPath(import.meta.url))
 const docs=resolve(here,'../docs')
 const out=resolve(process.argv[2]??resolve(here,'../.cache/check'))
 await mkdir(out,{recursive:true})
-const types={'.html':'text/html','.js':'text/javascript','.wasm':'application/wasm','.jpg':'image/jpeg','.webp':'image/webp','.bin':'application/octet-stream'}
+const types={'.html':'text/html','.js':'text/javascript','.wasm':'application/wasm','.jpg':'image/jpeg','.webp':'image/webp','.bin':'application/octet-stream','.json':'application/json'}
 const server=createServer(async(req,res)=>{
   const p=resolve(docs,'.'+decodeURIComponent(req.url.split('?')[0]).replace(/\/$/,'/index.html'))
   let body
@@ -19,8 +19,9 @@ const server=createServer(async(req,res)=>{
 }).listen(0,'127.0.0.1')
 await new Promise(r=>server.once('listening',r))
 const url=process.env.URL??`http://127.0.0.1:${server.address().port}/${process.env.QUERY??''}`
-const chrome=process.env.CHROME??'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-const browser=await chromium.launch({executablePath:chrome,headless:true,
+// Playwright's own Chromium (CHROME=<path> to use another; some managed
+// Chrome builds close headless tabs after a few seconds).
+const browser=await chromium.launch({...(process.env.CHROME?{executablePath:process.env.CHROME}:{}),headless:true,
   args:['--disable-gpu','--disable-webgl','--disable-3d-apis','--disable-webgpu']})
 try{
   const page=await browser.newPage({viewport:{width:1280,height:720}})
@@ -42,11 +43,11 @@ try{
   await page.waitForTimeout(800)
   console.log(await page.locator('#info').textContent())
   await page.screenshot({path:resolve(out,'day.png')})
-  for(const name of ['dusk','snow']){
-    await page.keyboard.press('KeyT');await page.waitForTimeout(1200)
-    console.log(name,await page.locator('#year').textContent())
-    await page.screenshot({path:resolve(out,name+'.png')})
-  }
+  // Walk (fly) forward along the line for 3 s.
+  await page.keyboard.down('KeyW');await page.waitForTimeout(3000);await page.keyboard.up('KeyW')
+  await page.waitForTimeout(800)
+  console.log(await page.locator('#info').textContent())
+  await page.screenshot({path:resolve(out,'moved.png')})
   const mem=await page.evaluate(()=>performance.memory?.usedJSHeapSize)
   console.log('JS heap MB',mem&&Math.round(mem/1048576))
 }finally{

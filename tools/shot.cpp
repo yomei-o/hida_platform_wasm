@@ -55,7 +55,7 @@ int main(int argc,char** argv) {
   tp::finishScene(scene);
   lap("lit");
   tp::Camera cam;
-  cam.pos={scene.spawn[0],7.26f,scene.spawn[1]};cam.yaw=scene.spawn[2];cam.pitch=scene.spawn[3];
+  cam.pos={scene.spawn[0],scene.view[2],scene.spawn[1]};cam.yaw=scene.spawn[2];cam.pitch=scene.spawn[3];
   if(argc>9){cam.pos={(float)atof(argv[5]),(float)atof(argv[6]),(float)atof(argv[7])};cam.yaw=(float)atof(argv[8]);cam.pitch=(float)atof(argv[9]);}
   int W=argc>11?atoi(argv[10]):960,H=argc>11?atoi(argv[11]):540;
   float dz=argc>12?(float)atof(argv[12]):0;
@@ -64,6 +64,7 @@ int main(int argc,char** argv) {
   tp::Frame f;f.resize(W,H);
   float aspect=(float)W/H;
   cam.fovY=aspect<1?60:std::max(44.f,std::min(56.f,56-(aspect-1)*8));
+  if(scene.view[3]>0)cam.fovY=scene.view[3]*std::min(1.2f,std::max(.8f,1.333f/aspect));
   tp::DrawStats st;
   for(int k=0;k<6;k++)st=tp::render(scene,ei,cam,f,dz,dz>-400&&dz<400);
   f.frameNo=0;

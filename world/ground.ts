@@ -68,46 +68,63 @@ function grid(g:Ground,half:number,step:number,hole:number,drop:number){
   return geo
 }
 
-// The aerial photo has its own sunlight baked in; take some of it out and
-// let the scene's light do the shading.
-function photoMaterial(tex:T.Texture){
+// The aerial photo, adjusted on the CPU so WebGL and the software renderer
+// see the same thing: its shadows lifted and contrast calmed, and on the
+// slopes (where the photo was taken in winter, with snow) a painted forest
+// that keeps the photo's light and dark as the canopy's texture.
+function hsh(x:number,y:number){const s=Math.sin(x*127.1+y*311.7)*43758.5453;return s-Math.floor(s)}
+function vn(x:number,y:number){
+  const i=Math.floor(x),j=Math.floor(y);let fx=x-i,fy=y-j;fx=fx*fx*(3-2*fx);fy=fy*fy*(3-2*fy)
+  const a=hsh(i,j),b=hsh(i+1,j),c=hsh(i,j+1),d=hsh(i+1,j+1)
+  return a+(b-a)*fx+(c-a)*fy+(a-b-c+d)*fx*fy
+}
+const lin=(v:number)=>{v/=255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4)}
+const srgb=(v:number)=>{v=Math.max(0,Math.min(1,v));return 255*(v<=.0031308?v*12.92:1.055*Math.pow(v,1/2.4)-.055)}
+export function processPhoto(src:CanvasImageSource&{width:number,height:number},half:number,g:Ground){
+  const W=src.width,H=src.height
+  const c=document.createElement('canvas') as HTMLCanvasElement
+  c.width=W;c.height=H
+  const ctx=c.getContext('2d')!
+  ctx.drawImage(src as CanvasImageSource,0,0)
+  const im=ctx.getImageData(0,0,W,H),d=im.data
+  const L=new Float32Array(256);for(let i=0;i<256;i++)L[i]=lin(i)
+  const deep=[.030,.055,.026],mid=[.075,.12,.045],young=[.16,.23,.07]
+  for(let j=0;j<H;j++){
+    const z=-half+(j+.5)/H*2*half
+    for(let i=0;i<W;i++){
+      const x=-half+(i+.5)/W*2*half,o=(j*W+i)*4
+      let r=L[d[o]],gg=L[d[o+1]],b=L[d[o+2]]
+      const l=.2126*r+.7152*gg+.0722*b
+      r=(l+(r-l)*1.15)*.86+.018;gg=(l+(gg-l)*1.15)*.86+.02;b=(l+(b-l)*1.15)*.86+.017
+      const y=g.height(x,z)
+      let s=(y-10)/30;s=s<0?0:s>1?1:s;s=s*s*(3-2*s)
+      if(s>0){
+        const n=vn(x*.02,z*.02)*.6+vn(x*.09,z*.09)*.4
+        let t=(l*.7+n*.5-.15)/.45;t=t<0?0:t>1?1:t;t=t*t*(3-2*t)
+        let k=(n-.62)/.28;k=k<0?0:k>1?1:k;k=k*k*(3-2*k)*.6
+        const f=[0,1,2].map(q=>{const a=deep[q]+(mid[q]-deep[q])*t;return a+(young[q]-a)*k})
+        r+=(f[0]-r)*s;gg+=(f[1]-gg)*s;b+=(f[2]-b)*s
+      }
+      d[o]=srgb(r);d[o+1]=srgb(gg);d[o+2]=srgb(b);d[o+3]=255
+    }
+  }
+  ctx.putImageData(im,0,0)
+  return c
+}
+function photoMaterial(c:HTMLCanvasElement,name:string){
+  const tex=new T.CanvasTexture(c)
   tex.colorSpace=T.SRGBColorSpace
   tex.anisotropy=8
-  const m=new T.MeshStandardMaterial({map:tex,roughness:.95,metalness:0})
-  m.onBeforeCompile=s=>{
-    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying float vWorldY;\nvarying vec2 vWorldXZ;')
-      .replace('#include <begin_vertex>','#include <begin_vertex>\nvec4 hp=modelMatrix*vec4(transformed,1.0);vWorldY=hp.y;vWorldXZ=hp.xz;')
-    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
-      varying float vWorldY;varying vec2 vWorldXZ;
-      float hsh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-      float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-        return mix(mix(hsh(i),hsh(i+vec2(1,0)),f.x),mix(hsh(i+vec2(0,1)),hsh(i+vec2(1,1)),f.x),f.y);}`)
-    .replace('#include <map_fragment>',`
-      #include <map_fragment>
-      vec3 c=diffuseColor.rgb;
-      float l=dot(c,vec3(.2126,.7152,.0722));
-      // The photo's own shadows are lifted a little, its contrast calmed.
-      c=mix(vec3(l),c,1.15)*.86+.02*vec3(.9,1.,.85);
-      // On the slopes the photo was taken in winter (snow): paint the
-      // forest instead, using the photo's light and dark as the canopy.
-      float slope=smoothstep(10.,40.,vWorldY);
-      float n=vn(vWorldXZ*.02)*.6+vn(vWorldXZ*.09)*.4;
-      vec3 deep=vec3(.030,.055,.026),mid=vec3(.075,.12,.045),young=vec3(.16,.23,.07);
-      vec3 forest=mix(deep,mid,smoothstep(.15,.6,l*.7+n*.5));
-      forest=mix(forest,young,smoothstep(.62,.9,n)*.6);
-      c=mix(c,forest,slope);
-      diffuseColor.rgb=c;
-    `)
-  }
-  return m
+  tex.name=name
+  return new T.MeshStandardMaterial({map:tex,roughness:.95,metalness:0})
 }
 
-export function buildGround(g:Ground,nearPhoto:T.Texture,farPhoto:T.Texture){
+export function buildGround(g:Ground,nearPhoto:HTMLCanvasElement,farPhoto:HTMLCanvasElement,detail=1){
   const group=new T.Group()
-  const far=new T.Mesh(grid(g,5000,25,630,4),photoMaterial(farPhoto))
+  const far=new T.Mesh(grid(g,5000,25*detail,630,4),photoMaterial(farPhoto,'photo_far'))
   far.receiveShadow=true
   group.add(far)
-  const near=new T.Mesh(grid(g,640,2.5,0,0),photoMaterial(nearPhoto))
+  const near=new T.Mesh(grid(g,640,2.5*detail,0,0),photoMaterial(nearPhoto,'photo_near'))
   near.receiveShadow=true
   group.add(near)
   return group

@@ -9,18 +9,15 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js'
-import { loadSurfaces } from '../scene/kit'
-import { readTexture } from '../web/surfaces'
-import { Ground, parseDem, buildGround } from '../world/ground'
-import { buildTown, buildTrees } from '../world/town'
-import { buildStation } from '../world/station'
-import { toWorld, toTrack, NB, DECK, T1, T2, P1, BLD } from '../world/frame'
+import { loadWorld, PHOTO_VIEW } from '../world/build'
+import { browserIO } from '../web/io'
+import { base } from '../web/surfaces'
+import { toWorld, P1 } from '../world/frame'
 
 const params=new URLSearchParams(location.search)
 const status=document.getElementById('status')!
 const say=(s:string)=>{status.textContent=s}
 const bin=async(u:string)=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.arrayBuffer()}
-const img=async(u:string)=>{const r=await fetch(u);if(!r.ok)throw Error(u);return createImageBitmap(await r.blob())}
 
 // The sky: an RGBE panorama (bake/sky.mjs) as a float texture.
 function skyTexture(b:ArrayBuffer){
@@ -52,12 +49,9 @@ async function main(){
   document.body.prepend(renderer.domElement)
 
   say('地形と建物のデータを読み込み中')
-  const [nearB,farB,town,nearP,farP,skyB]=await Promise.all([
-    bin('data/dem_near.bin'),bin('data/dem_far.bin'),fetch('data/town.json').then(r=>r.json()),
-    img('data/photo_near.jpg'),img('data/photo_far.jpg'),bin('data/sky_summer_2k.bin')])
-  await loadSurfaces(readTexture,true)
-  const ground=new Ground(parseDem(nearB),parseDem(farB))
-
+  base.path='../'   // data/ and textures/ are shared with the WASM page
+  const skyB=await bin('../data/sky_summer_2k.bin')
+  const {world,train,ground}=await loadWorld(browserIO,s=>say('組み立て中: '+s),{normals:true})
   const scene=new T.Scene()
   const sky=skyTexture(skyB)
   // Turn the panorama so its sun (48 deg up) stands in the south-south-west.
@@ -78,31 +72,13 @@ async function main(){
   scene.add(sun,sun.target)
   scene.fog=new T.FogExp2(0xb4c4d4,.00016)
 
-  say('地面と町を組み立て中')
-  const toTex=(b:ImageBitmap)=>{const t=new T.Texture(b);t.needsUpdate=true;t.flipY=true;return t}
-  scene.add(buildGround(ground,toTex(nearP),toTex(farP)))
-  // Keep GSI buildings out of the station: the yard, the building, the footbridges.
-  const skip=(x:number,z:number)=>{
-    const {u,v}=toTrack(x,z)
-    if(Math.abs(u)<450&&v>P1.v0-1.5&&v<30)return true
-    if(u>BLD.u0-14&&u<30&&v>-10&&v<P1.v0)return true
-    if(Math.abs(u-NB.u)<14&&v>-8&&v<70)return true
-    if(u>NB.u-12&&u<NB.u+32&&v>-8&&v<0)return true
-    return false
-  }
-  scene.add(buildTown(town,ground,skip))
-  {
-    const c=document.createElement('canvas');c.width=nearP.width;c.height=nearP.height
-    const g=c.getContext('2d')!;g.drawImage(nearP,0,0)
-    scene.add(buildTrees(g.getImageData(0,0,c.width,c.height),640,ground,(x,z)=>skip(x,z)))
-  }
-  say('駅を組み立て中')
-  scene.add(buildStation('summer'))
+  scene.add(world,train)
+  world.traverse(o=>{if(o instanceof T.Mesh){o.receiveShadow=true;o.castShadow=o.castShadow||!(o.material as any).map?.name?.startsWith('photo')}})
 
   const camera=new T.PerspectiveCamera(Number(params.get('fov')??(params.get('view')==='photo'||!params.get('view')?31:46)),innerWidth/innerHeight,.1,12000)
   const views:Record<string,{u:number,v:number,y:number,yaw:number,pitch:number}>={
     // From the public footbridge over the middle of the yard, down the line.
-    photo:{u:NB.u+1.05,v:(T1+T2)/2+.3,y:DECK+1.62,yaw:-.01,pitch:-.115},
+    photo:PHOTO_VIEW,
     platform:{u:-40,v:P1.v0+1.8,y:1.08+1.6,yaw:.03,pitch:-.02},
     front:{u:-3,v:-42,y:2.2,yaw:Math.PI/2,pitch:.06},
     aerial:{u:-160,v:-120,y:120,yaw:.75,pitch:-.45},

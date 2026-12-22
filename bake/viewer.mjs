@@ -10,7 +10,8 @@ import { readFile } from 'node:fs/promises'
 
 const here=dirname(fileURLToPath(import.meta.url))
 const out=resolve(here,'../docs/three')
-mkdirSync(resolve(out,'data'),{recursive:true});mkdirSync(resolve(out,'textures'),{recursive:true})
+const docs=resolve(here,'../docs')
+mkdirSync(out,{recursive:true});mkdirSync(resolve(docs,'data'),{recursive:true});mkdirSync(resolve(docs,'textures'),{recursive:true})
 await build({
   entryPoints:[resolve(here,'../viewer/main.ts')],
   bundle:true,format:'iife',platform:'browser',target:'es2020',
@@ -18,9 +19,10 @@ await build({
   minify:true,logLevel:'warning',
 })
 copyFileSync(resolve(here,'../viewer/index.html'),resolve(out,'index.html'))
-for(const f of readdirSync(resolve(here,'../assets/data')))copyFileSync(resolve(here,'../assets/data',f),resolve(out,'data',f))
-copyFileSync(resolve(here,'../assets/sky/sky_summer_2k.bin'),resolve(out,'data/sky_summer_2k.bin'))
-for(const f of readdirSync(resolve(here,'../assets/surfaces')))copyFileSync(resolve(here,'../assets/surfaces',f),resolve(out,'textures',f))
+// The ground data and textures sit in docs/ for both pages.
+for(const f of readdirSync(resolve(here,'../assets/data')))copyFileSync(resolve(here,'../assets/data',f),resolve(docs,'data',f))
+copyFileSync(resolve(here,'../assets/sky/sky_summer_2k.bin'),resolve(docs,'data/sky_summer_2k.bin'))
+for(const f of readdirSync(resolve(here,'../assets/surfaces')))copyFileSync(resolve(here,'../assets/surfaces',f),resolve(docs,'textures',f))
 console.log('built docs/three')
 
 if(process.argv[2]==='shot'){
@@ -29,7 +31,7 @@ if(process.argv[2]==='shot'){
   const W=Number(process.argv[5]??1400),H=Number(process.argv[6]??1050)
   const types={'.html':'text/html','.js':'text/javascript','.json':'application/json','.jpg':'image/jpeg'}
   const server=createServer(async(req,res)=>{
-    const p=resolve(out,'.'+decodeURIComponent(req.url.split('?')[0]).replace(/\/$/,'/index.html'))
+    const p=resolve(docs,'.'+decodeURIComponent(req.url.split('?')[0]).replace(/\/$/,'/index.html'))
     try{const b=await readFile(p);res.writeHead(200,{'content-type':types[extname(p)]??'application/octet-stream'});res.end(b)}
     catch{res.writeHead(404);res.end()}
   }).listen(0,'127.0.0.1')
@@ -40,7 +42,7 @@ if(process.argv[2]==='shot'){
     page.on('console',m=>{if(m.type()!=='warning')console.log('[page]',m.text())})
     page.on('pageerror',e=>console.log('[pageerror]',e.message))
     const t0=Date.now()
-    await page.goto(`http://127.0.0.1:${server.address().port}/?view=${view}&${process.env.Q??''}`)
+    await page.goto(`http://127.0.0.1:${server.address().port}/three/?view=${view}&${process.env.Q??''}`)
     await page.waitForFunction(()=>window.__ready,null,{timeout:180000,polling:300})
     await page.waitForTimeout(1500)
     await page.screenshot({path:file})

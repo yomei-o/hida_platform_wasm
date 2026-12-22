@@ -16,11 +16,11 @@ export interface Sink {
   mesh(m:MeshData):void|Promise<void>
   obstacle(o:Obstacle):void
   walkway(w:Walkway):void
-  layout(spawn:number[],train:number[]):void
+  layout(spawn:number[],view:number[]):void
 }
 export type Obstacle={x:number,z:number,w:number,d:number,y0:number,y1:number}
 export type Walkway={x0:number,z0:number,x1:number,z1:number,y0:number,y1:number,axis:number}
-export type Extra={obstacles:Obstacle[],walkways:Walkway[],layout:{spawn:number[],train:number[]}}
+export type Extra={obstacles:Obstacle[],walkways:Walkway[],layout:{spawn:number[],view:number[]}}
 
 const MAX_TEX=Number((globalThis as any).process?.env?.MAX_TEX??2048)
 
@@ -37,6 +37,11 @@ function readPixels(tex:T.Texture):Pixels|null{
   if(!img)return null
   const w=img.width,h=img.height
   if(!w||!h)return null
+  if(!img.getContext&&!img.data){
+    // An ImageBitmap or <img>: read it through a canvas.
+    const c=canvas(w,h);c.getContext('2d').drawImage(img,0,0)
+    return readPixels(Object.assign(Object.create(tex),{image:c}) as T.Texture)
+  }
   if(img.getContext){
     // A canvas. Shrink large ones with the 2D context's own filtering.
     let s=1
@@ -178,7 +183,7 @@ export async function walkScene(eras:Record<string,T.Object3D>,
   }
   for(const o of extra.obstacles)sink.obstacle(o)
   for(const w of extra.walkways)sink.walkway(w)
-  sink.layout(extra.layout.spawn,extra.layout.train)
+  sink.layout(extra.layout.spawn,extra.layout.view)
 }
 
 // Node: collect everything into one TKPS file image.
@@ -224,7 +229,7 @@ export class FileSink implements Sink {
   }
   obstacle(o:Obstacle){this.obs.push(o.x,o.z,o.w,o.d,o.y0,o.y1)}
   walkway(w:Walkway){this.walks.push(w.x0,w.z0,w.x1,w.z1,w.y0,w.y1,w.axis)}
-  layout(spawn:number[],train:number[]){this.lay=[...spawn,...train]}
+  layout(spawn:number[],view:number[]){this.lay=[...spawn,...view]}
   bytes(){
     const head=FileSink.enc([new TextEncoder().encode('TKPS'),[2,this.eras.length,this.nTex,this.nMat,this.nMesh],...this.eras])
     const tail=FileSink.enc([[this.obs.length/6],new Float32Array(this.obs),[this.walks.length/7],new Float32Array(this.walks),

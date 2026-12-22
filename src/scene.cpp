@@ -138,7 +138,7 @@ bool parseScene(const uint8_t* data,size_t size,Scene& s,void (*onEras)(Scene&,v
     s.walkways.push_back(w);
   }
   for(int k=0;k<4;k++)s.spawn[k]=r.f32();
-  for(int k=0;k<4;k++)s.train[k]=r.f32();
+  for(int k=0;k<4;k++)s.view[k]=r.f32();
   if(r.bad){s.error="truncated scene";return false;}
   return true;
 }
@@ -254,11 +254,14 @@ static void setupEra(Era& e) {
   }else{
     // Summer afternoon: the sun low in the south-west, behind the view
     // down the line, so the town and the slopes catch it from the side.
-    e.sun=normalize({-.62f,.42f,.66f});e.sunPower={10.8f,9.2f,7.2f};
-    e.fog={.62f,.7f,.82f};e.fogDensity=.0003f;e.exposure=1.0f;e.grade=0;
-    e.groundAlbedo=.2f;e.indoor={.3f,.29f,.26f};e.lampsOn=false;
-    e.glow={.62f,.52f,.4f};e.hazeDist=1600;e.bloom=.11f;e.sat=1.16f;e.contrast=1.07f;
-    e.shadowTint={.9f,.96f,1.1f};e.lightTint={1.06f,1.0f,.92f};
+    // Late spring, late morning: the sun high in the south-south-west
+    // (the same direction the WebGL viewer turns its sky to).
+    e.sun=normalize({-.2275f,.7431f,.629f});e.sunPower={9.6f,9.2f,8.4f};
+    // Matched to the WebGL viewer (ACES, sky light from the same panorama).
+    e.fog={.7f,.77f,.85f};e.fogDensity=.00028f;e.exposure=.95f;e.grade=0;e.skyGain=1.45f;
+    e.groundAlbedo=.24f;e.indoor={.3f,.29f,.26f};e.lampsOn=false;
+    e.glow={.22f,.2f,.17f};e.hazeDist=2200;e.bloom=.08f;e.sat=.96f;e.contrast=1.0f;
+    e.shadowTint={.97f,.99f,1.03f};e.lightTint={1.02f,1.0f,.98f};
   }
 }
 
@@ -435,7 +438,8 @@ void finishScene(Scene& s) {
     lo.x=std::min(lo.x,std::min(w.x0,w.x1));hi.x=std::max(hi.x,std::max(w.x0,w.x1));
     lo.z=std::min(lo.z,std::min(w.z0,w.z1));hi.z=std::max(hi.z,std::max(w.z0,w.z1));
   }
-  if(s.walkways.empty()){lo={-60,-2,-120};hi={60,14,120};}
+  // No walkways (a free camera): the station and the streets around it.
+  if(s.walkways.empty()){lo={-170,-4,-170};hi={170,24,170};}
   Vec3 sunLo=lo+Vec3(-28,0,-28),sunHi=hi+Vec3(28,4,28);
   Vec3 aoLo=lo+Vec3(-45,0,-45),aoHi=hi+Vec3(45,10,45);
   int base=-1;
@@ -447,7 +451,8 @@ void finishScene(Scene& s) {
   for(int i=0;i<(int)s.eras.size();i++)if(i!=s.trainEra)lit.push_back(i);
   parallelFor((int)lit.size(),[&](int k){
     Era& e=s.eras[lit[k]];
-    renderDepth(s,lit[k],e.sun,sunLo,sunHi,2048,2048,e.shadow,true);
+    int res=s.walkways.empty()?3072:2048;
+    renderDepth(s,lit[k],e.sun,sunLo,sunHi,res,res,e.shadow,true);
   });
   lap("sun shadows");
 

@@ -1,8 +1,8 @@
 // Page entry: build the station in TypeScript, stream it into the WASM
 // renderer, then run the walk. No WebGL / WebGPU anywhere.
-import { buildEras } from '../scene/build'
+import { loadWorld, wasmLayout } from '../world/build'
 import { walkScene, type Sink, type MeshData, type Obstacle, type Walkway } from '../bake/export'
-import { readTexture } from './surfaces'
+import { browserIO } from './io'
 
 declare const createHida:(opts?:object)=>Promise<any>
 declare const HIDA_THREADS:number
@@ -23,8 +23,8 @@ function toggleFull(){
   else (el.requestFullscreen||el.webkitRequestFullscreen).call(el)
 }
 const params=new URLSearchParams(location.search)
-const ERAS=['day','dusk','snow']
-const LABELS:Record<string,string>={day:'夏の昼',dusk:'夕暮れ',snow:'冬・雪'}
+const ERAS=['day']
+const LABELS:Record<string,string>={day:'初夏の昼'}
 // Which panorama each era uses, and where its sun sits in it (tools/shot.cpp).
 const SKIES:Record<string,[string,number]>={day:['sky_summer.bin',.595],dusk:['sky_sunrise.bin',.60034],snow:['sky_overcast.bin',.5]}
 const startEra=ERAS.includes(params.get('t')??'')?params.get('t')!:'day'
@@ -77,7 +77,7 @@ class WasmSink implements Sink {
   }
   obstacle(o:Obstacle){this.M._tp_obstacle(o.x,o.z,o.w,o.d,o.y0,o.y1)}
   walkway(w:Walkway){this.M._tp_walkway(w.x0,w.z0,w.x1,w.z1,w.y0,w.y1,w.axis)}
-  layout(spawn:number[],train:number[]){this.M._tp_layout(spawn[0],spawn[1],spawn[2],spawn[3],train[0],train[1],train[2])}
+  layout(spawn:number[],view:number[]){this.M._tp_layout(spawn[0],spawn[1],spawn[2],spawn[3],view[0],view[1],view[2],view[3])}
 }
 
 async function boot(){
@@ -87,20 +87,20 @@ async function boot(){
   M._tp_threads(HIDA_THREADS)
   progress(5,'駅を組み立て中')
   await yieldPage()
-  const steps=['surfaces','summer station','summer town','winter station','winter town','train']
-  const {eras,obstacles,walkways,layout}=await buildEras(readTexture,async what=>{
+  const steps=['data','ground','town','station']
+  const {world,train}=await loadWorld(browserIO,async what=>{
     const i=steps.indexOf(what)
-    progress(5+(i+1)*6,'駅を組み立て中: '+what)
+    progress(5+(i+1)*9,'駅と町を組み立て中: '+what)
     await yieldPage()
   })
-  eraNames=Object.keys(eras)
+  const eras:Record<string,any>={day:world,train}
   progress(42,'WASM に渡しています')
   await yieldPage()
   const sky:Record<string,Uint8Array>={}
   ERAS.forEach((e,i)=>sky[e]=skies[i])
   const sink=new WasmSink(M,sky)
   let last=performance.now()
-  await walkScene(eras,{obstacles,walkways,layout},sink,async(done,total)=>{
+  await walkScene(eras,{obstacles:[],walkways:[],layout:wasmLayout()},sink,async(done,total)=>{
     if(performance.now()-last>60){
       progress(42+40*done/total)
       last=performance.now()
@@ -115,7 +115,7 @@ async function boot(){
 }
 
 const KEYS:Record<string,number>={KeyW:0,KeyA:1,KeyS:2,KeyD:3,ShiftLeft:4,ShiftRight:4,KeyC:5,
-  ArrowLeft:6,ArrowRight:7,ArrowUp:8,ArrowDown:9}
+  ArrowLeft:6,ArrowRight:7,ArrowUp:8,ArrowDown:9,KeyQ:10,KeyE:11}
 
 function run(M:any){
   const view=$('view') as HTMLCanvasElement
@@ -159,7 +159,6 @@ function run(M:any){
   })
   window.addEventListener('keyup',e=>{if(e.code in KEYS)M._tp_key(KEYS[e.code],0)})
   window.addEventListener('blur',()=>{for(const k of Object.values(KEYS))M._tp_key(k,0)})
-  $('cross').addEventListener('click',e=>{e.stopPropagation();M._tp_travel()})
   $('full').addEventListener('click',e=>{e.stopPropagation();toggleFull()})
 
   // Touch: drag to look, hold a second finger to walk forward.

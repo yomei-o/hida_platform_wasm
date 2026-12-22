@@ -136,7 +136,9 @@ struct Scene {
   std::vector<Obstacle> obstacles;
   std::vector<Walkway> walkways;
   float spawn[4]={0,0,3.14159f,0};   // x z yaw pitch
-  float train[4]={0,0,42,0};         // x, z at rest, length
+  // view[0..1]: the direction the train runs (x,z; it moves by dz along it),
+  // view[2]: eye height when there are no walkways (free camera), view[3]: fovY.
+  float view[4]={0,1,1.6f,0};
   int trainEra=-1;
   std::string error;
   size_t triangles=0,vertices=0;

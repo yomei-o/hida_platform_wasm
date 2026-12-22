@@ -1,8 +1,11 @@
 // Browser: the surface photos from docs/textures (copied by bake/assets.mjs).
 import * as T from 'three'
 
+// Where the pages find their files (the WebGL viewer lives one folder down).
+export const base={path:''}
+
 export async function readTexture(name:string):Promise<T.Texture>{
-  const r=await fetch('textures/'+name+'.jpg')
+  const r=await fetch(base.path+'textures/'+name+'.jpg')
   if(!r.ok)throw Error('読込エラー textures/'+name+'.jpg')
   const img=await createImageBitmap(await r.blob())
   const c=document.createElement('canvas')

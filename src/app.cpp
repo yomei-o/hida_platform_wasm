@@ -99,7 +99,7 @@ void move(Walk& w,float dx,float dz){
   if(std::fabs(dz)>1e-6f)tryAt(w.px,w.pz+dz);
 }
 
-enum Key { K_W,K_A,K_S,K_D,K_SHIFT,K_C,K_LEFT,K_RIGHT,K_UP,K_DOWN };
+enum Key { K_W,K_A,K_S,K_D,K_SHIFT,K_C,K_LEFT,K_RIGHT,K_UP,K_DOWN,K_Q,K_E };
 
 void step(float dt){
   Walk& w=app->walk;
@@ -125,6 +125,8 @@ void step(float dt){
   w.vx+=(tx-w.vx)*k;w.vz+=(tz-w.vz)*k;
   float lx=w.px,lz=w.pz;
   move(w,w.vx*dt,w.vz*dt);
+  // Free camera (no walkways): Q / E move down and up.
+  if(app->scene.walkways.empty())w.floor+=(down(K_E)-down(K_Q))*pace*dt;
   // Feet follow the floor quickly but not instantly (stairs, kerbs).
   w.feet=damp(w.feet,w.floor,18,dt);
   float traveled=std::sqrt((w.px-lx)*(w.px-lx)+(w.pz-lz)*(w.pz-lz));
@@ -186,10 +188,10 @@ API void tp_obstacle(float x,float z,float w,float d,float y0,float y1) {
 API void tp_walkway(float x0,float z0,float x1,float z1,float y0,float y1,int axis) {
   app->scene.walkways.push_back({x0,z0,x1,z1,y0,y1,axis});
 }
-API void tp_layout(float sx,float sz,float syaw,float spitch,float tx,float tz,float tlen) {
+API void tp_layout(float sx,float sz,float syaw,float spitch,float dx,float dz,float eye,float fov) {
   Scene& s=app->scene;
   s.spawn[0]=sx;s.spawn[1]=sz;s.spawn[2]=syaw;s.spawn[3]=spitch;
-  s.train[0]=tx;s.train[1]=tz;s.train[2]=tlen;
+  s.view[0]=dx;s.view[1]=dz;s.view[2]=eye;s.view[3]=fov;
 }
 void spawnWalker(){
   Walk& w=app->walk;
@@ -203,7 +205,7 @@ void spawnWalker(){
     float y=k.heightAt(w.px,w.pz);
     if(y>best){best=y;w.on=i;}
   }
-  w.floor=w.feet=best>-1e8f?best:0;
+  w.floor=w.feet=best>-1e8f?best:s.view[2]-1.563f;
   w.height=w.feet+1.563f;
 }
 API void tp_finish(const char* startEra) {
@@ -266,6 +268,8 @@ API uint32_t* tp_frame(float dt,int w,int h) {
   float aspect=(float)w/h;
   // A longer lens than a game's: the mountains stand up behind the station.
   c.fovY=aspect<1?std::clamp(60+(1-aspect)*28,60.f,78.f):std::clamp(56-(aspect-1)*8,44.f,56.f);
+  // A scene may ask for its own lens (the photo's, about 40 degrees across).
+  if(app->scene.view[3]>0)c.fovY=aspect<1?app->scene.view[3]*1.6f:app->scene.view[3]*std::clamp(1.333f/aspect,.8f,1.2f);
   // A local train from Takayama (south, +z) runs in on track 1, stops at the
   // platform for 40 s and leaves for Toyama (north): every 150 s.
   float t=(float)std::fmod(app->rail+20,150.0),dz;

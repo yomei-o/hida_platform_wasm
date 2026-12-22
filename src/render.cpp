@@ -672,7 +672,7 @@ DrawStats render(const Scene& s,int ei,const Camera& cam,Frame& f,float trainDz,
     for(int ci:list){
       const Cluster& cl=s.clusters[ci];
       if(cl.train&&!withTrain)continue;
-      Vec3 off=cl.train?Vec3(0,0,dz):off0;
+      Vec3 off=cl.train?Vec3(s.view[0]*dz,0,s.view[1]*dz):off0;
       Vec3 mn=cl.bmin+off,mx=cl.bmax+off;
       if(!visible(mn,mx))continue;
       Vec3 n{std::clamp(cam.pos.x,mn.x,mx.x),std::clamp(cam.pos.y,mn.y,mx.y),std::clamp(cam.pos.z,mn.z,mx.z)};

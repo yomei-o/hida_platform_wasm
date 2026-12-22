@@ -33,7 +33,7 @@ function track(g:T.Group,v:number,u0:number,u1:number){
 
 function platform(g:T.Group,v0:number,v1:number,u0:number,u1:number,edges:number[]){
   // Platform tops are dark asphalt in the photos, with concrete edges.
-  const top=mat(0x56534f,{map:'asphalt_02',rough:.85}),side=concrete('#8e8a83')
+  const top=mat(0x75716b,{map:'asphalt_02',rough:.85}),side=concrete('#8e8a83')
   span(g,side,v0,0,u0,v1,PLAT-.1,u1,2)
   const lip=.1
   const a=edges.includes(v0)?v0-lip:v0,b=edges.includes(v1)?v1+lip:v1
@@ -170,7 +170,18 @@ function nameBoard(){
   },{rough:.5,clean:true})
 }
 
-export function buildStation(season:Season){
+// The train at rest on track 1 (front toward the footbridge, north-west).
+export function stationTrain(){
+  const g=trackGroup()
+  const tr=buildTrain()
+  tr.position.set(T1,RAIL-.33,TRAIN_REST)
+  g.add(tr)
+  shadows(g)
+  return g
+}
+export const TRAIN_REST=-2
+
+export function buildStation(season:Season,withTrain=true){
   const g=trackGroup()
   // Trackbed: dark gravel from the platform 1 wall to the bank beyond track 3.
   const gravel=mat(0xb89a84,{map:'ballast_light',rough:.95})
@@ -209,7 +220,7 @@ export function buildStation(season:Season){
     box(g,fm,P1.v0-.05,PLAT+1.1,(a+b)/2,.05,.05,b-a);for(let u=a;u<=b;u+=2)box(g,fm,P1.v0-.05,PLAT+.55,u,.05,1.1,.05)
   }
   // The grassy bank and its fence beyond track 3; poles along the line.
-  const grass=mat(0x55782f,{rough:.95})
+  const grass=mat(0x4b6731,{rough:.95})
   box(g,grass,T3+5.5,.25,0,5,.5,840,{tile:3,step:4})
   for(let u=-400;u<=400;u+=3)box(g,fm,T3+3.2,.8,u,.05,1.2,.05)
   box(g,fm,T3+3.2,1.35,0,.05,.05,800)
@@ -228,9 +239,7 @@ export function buildStation(season:Season){
   bg.position.set(BLD.v1+OLD_BLD.x0,0,(BLD.u0+BLD.u1)/2)
   g.add(bg)
   // The train: three cars on track 2, as in the photo from the footbridge.
-  const tr=buildTrain()
-  tr.position.set(T1,RAIL-.33,-2)
-  g.add(tr)
+  if(withTrain)g.add(stationTrain())
   shadows(g)
   void random;void T1
   return g
