@@ -31,7 +31,7 @@ const ERA=SEASON==='winter'?'snow':SEASON==='winter-clear'?'snowclear':'day'
 const ERAS=[ERA]
 const LABELS:Record<string,string>={day:'初夏の昼',snow:'冬・雪曇り',snowclear:'冬・雪晴れ'}
 // Which panorama each era uses, and where its sun sits in it (tools/shot.cpp).
-const SKIES:Record<string,[string,number]>={day:['data/sky_summer_2k.bin',.595],dusk:['sky_sunrise.bin',.60034],snow:['sky_overcast.bin',.5],snowclear:['data/sky_summer_2k.bin',.595]}
+const SKIES:Record<string,[string,number]>={day:['data/sky_summer_2k.bin',.595],dusk:['sky_sunrise.bin',.60034],snow:['sky_overcast.bin',.5],snowclear:['data/sky_winter_2k.bin',.595]}
 const startEra=ERA
 const status=$('status'),bar=$('bar') as HTMLElement
 let eraNames:string[]=[]
@@ -115,9 +115,10 @@ async function boot(){
   })
   // The baked clouds of the day sky (optional): light in the top half of the WebP, opacity
   // in the bottom half (bake/clouds-webp.mjs), unpacked to RGBA for tp_clouds.
+  const CL=ERA==='day'?'clouds_day':'clouds_winter'   // the clear winter day has its own sky (no cumulus)
   if(ERA==='day'||ERA==='snowclear')try{
-    const [meta,img,clear]=await Promise.all([fetch('data/clouds_day.json').then(r=>r.json()),
-      fetch('data/clouds_day.webp').then(r=>r.blob()).then(b=>createImageBitmap(b)),fetchBytes('data/clouds_clear.bin')])
+    const [meta,img,clear]=await Promise.all([fetch(`data/${CL}.json`).then(r=>r.json()),
+      fetch(`data/${CL}.webp`).then(r=>r.blob()).then(b=>createImageBitmap(b)),fetchBytes(ERA==='day'?'data/clouds_clear.bin':'data/clouds_winter_clear.bin')])
     const w=meta.w,h=meta.h,cv=document.createElement('canvas');cv.width=w;cv.height=2*h
     const cx=cv.getContext('2d',{willReadFrequently:true})!;cx.drawImage(img,0,0)
     const px=cx.getImageData(0,0,w,2*h).data,rgba=new Uint8Array(w*h*4)
@@ -129,7 +130,7 @@ async function boot(){
   }catch(e){console.warn('no clouds',e)}
   // Baked indirect light for the station area (optional).
   try{
-    const gi=await fetchBytes(ERA==='day'?'data/gi.bin':'data/gi_winter.bin')
+    const gi=await fetchBytes(ERA==='day'?'data/gi.bin':ERA==='snowclear'?'data/gi_winter_clear.bin':'data/gi_winter.bin')
     const p=M._malloc(gi.length);heapU8().set(gi,p);M._tp_gi(p,gi.length);M._free(p)
   }catch(e){console.warn('no gi.bin',e)}
   progress(85,'光と影を計算中（事前計算した間接光と、空の見え具合）')

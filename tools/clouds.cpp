@@ -18,6 +18,7 @@
 #include <fstream>
 #include <thread>
 #include <vector>
+#include <string>
 #include <atomic>
 
 struct V3{float x=0,y=0,z=0;V3(){}V3(float a,float b,float c):x(a),y(b),z(c){}
@@ -71,6 +72,10 @@ static inline float vn3(float x,float y,float z){
            L(L(hf(ix,iy,iz+1),hf(ix+1,iy,iz+1),tx),L(hf(ix,iy+1,iz+1),hf(ix+1,iy+1,iz+1),tx),ty),tz);
 }
 
+// CLOUDS=winter: the clear winter day after snowfall (no cumulus towers): a deep blue sky, thin
+// cirrus, low remnants of the snow cloud lying far off over the ridges.
+static const bool WINTER=getenv("CLOUDS")&&std::string(getenv("CLOUDS"))=="winter";
+
 // ---- the cumulus field: coverage t and local cloud depth on a map around the station
 struct CloudField{
   float base=1400,depth=3600,cov=.66f,sigma=.03f;
@@ -108,6 +113,7 @@ struct CloudField{
       c-=.12f*(1-sstep(1500,7000,r));
       // thinner far away: the decks beyond ~40 km only made grey stripes along the horizon
       c-=.14f*sstep(25000,60000,r);
+      if(WINTER)c-=.6f*(1-sstep(9000,22000,r))+.25f*sstep(35000,60000,r);
       float t=std::max(0.f,(c-cov)/(1-cov));
       float* m=&map[((size_t)j*N+i)*2];
       m[0]=std::min(1.f,t*1.3f);
@@ -159,7 +165,7 @@ int main(int argc,char** argv){
     float ang=std::acos(std::clamp(dot(d,S),-1.f,1.f));
     float g=1+1.3f*std::exp(-ang/.18f)+.35f*std::exp(-ang/.7f);
     // a deeper, bluer zenith (the photo's sky darkens upward)
-    V3 deep=mixv(V3(1,1,1),V3(.56f,.76f,1.18f),sstep(-.06f,.32f,e));
+    V3 deep=WINTER?mixv(V3(.9f,.95f,1.05f),V3(.4f,.62f,1.28f),sstep(-.06f,.4f,e)):mixv(V3(1,1,1),V3(.56f,.76f,1.18f),sstep(-.06f,.32f,e));
     return c*deep*g;
   };
 
@@ -168,7 +174,7 @@ int main(int argc,char** argv){
   V3 ambBot=(ambTop*.5f+ambSide*.5f);{float l=lum(ambBot);ambBot=mixv(V3(l,l,l),ambBot,.4f)*.6f;}
   {float l=lum(ambTop);ambTop=mixv(V3(l,l,l),ambTop,.55f);}
   V3 Ec=E*1.5f;
-  CloudField cf;cf.build();
+  CloudField cf;if(WINTER){cf.base=800;cf.depth=420;cf.cov=.5f;}cf.build();
   const float R=6371e3f,g1=.65f,g2=-.25f;
   auto hg=[](float g,float mu){return (1-g*g)/(12.566f*std::pow(1+g*g-2*g*mu,1.5f));};
   // returns in-scattered colour and transmittance (the clear sky not included)
@@ -189,7 +195,7 @@ int main(int argc,char** argv){
           float n=0,amp=.5f,fu=1/26000.f,fv=1/4200.f;
           for(int o=0;o<4;o++){n+=amp*vn2(u*fu,v*fv,40+o);amp*=.5f;fu*=2.3f;fv*=2.3f;}
           float mask=vn2(x/60000,z/60000,51);
-          float al=sstep(.5f,.85f,n)*sstep(.35f,.75f,mask)*.35f;
+          float al=sstep(.5f,.85f,n)*sstep(.35f,.75f,mask)*(WINTER?.2f:.35f);
           al*=1-(1-std::exp(-t/220000))*.8f;
           V3 cc=E*(.06f+1.6f*hg(.7f,mu))*.5f+ambTop*.9f;
           col=cc*al;T=1-al;

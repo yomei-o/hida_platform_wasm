@@ -59,12 +59,12 @@ function skyTexture(b:ArrayBuffer,sat=1,polar=0,sunU=0,sunEl=0){
 
 // The day sky as WASM draws it: clear sky (polariser) under the cloud layer, the panorama
 // above it, then saturation 1.35 and brightness 1.4 (src/scene.cpp skySat, skyView).
-async function cloudSky(pano:T.Texture,sun:T.Vector3){
-  const meta=await (await fetch('../data/clouds_day.json')).json()
-  const layer=await new T.TextureLoader().loadAsync('../data/clouds_day.webp')
+async function cloudSky(pano:T.Texture,sun:T.Vector3,name='clouds_day',clearName='clouds_clear'){
+  const meta=await (await fetch(`../data/${name}.json`)).json()
+  const layer=await new T.TextureLoader().loadAsync(`../data/${name}.webp`)
   layer.colorSpace=T.NoColorSpace;layer.premultiplyAlpha=false;layer.generateMipmaps=false
   layer.minFilter=layer.magFilter=T.LinearFilter;layer.wrapS=T.RepeatWrapping
-  const cb=await bin('../data/clouds_clear.bin'),dv=new DataView(cb)
+  const cb=await bin(`../data/${clearName}.bin`),dv=new DataView(cb)
   const qw=dv.getUint32(4,true),qh=dv.getUint32(8,true),q=new Float32Array(cb,12,qw*qh*3)
   const qa=new Float32Array(qw*qh*4);for(let i=0;i<qw*qh;i++){qa[i*4]=q[i*3];qa[i*4+1]=q[i*3+1];qa[i*4+2]=q[i*3+2];qa[i*4+3]=1}
   const clear=new T.DataTexture(qa,qw,qh,T.RGBAFormat,T.FloatType)
@@ -119,7 +119,8 @@ async function main(){
 
   say('地形と建物のデータを読み込み中')
   base.path='../'   // data/ and textures/ are shared with the WASM page
-  const skyB=await bin('../data/sky_summer_2k.bin')
+  const SEASONp=params.get('season')
+  const skyB=await bin(SEASONp==='winter-clear'?'../data/sky_winter_2k.bin':'../data/sky_summer_2k.bin')
   const {world,train,ground}=await loadWorld(browserIO,s=>say('組み立て中: '+s),{normals:true,season:winter?'winter':'summer'})
   snowOn.value=winter?1:0
   const scene=new T.Scene()
@@ -140,7 +141,7 @@ async function main(){
   const sunDir=new T.Vector3(Math.cos(want)*Math.cos(SUN_EL),Math.sin(SUN_EL),Math.sin(want)*Math.cos(SUN_EL))
   // The backdrop: the baked clouds (tools/clouds.cpp) over their clear sky, the panorama
   // (which carries the same clouds, softer) above the layer. As src/render.cpp.
-  const skyDome=overcast?new T.Group():await cloudSky(sky,sunDir)
+  const skyDome=overcast?new T.Group():winter?await cloudSky(sky,sunDir,'clouds_winter','clouds_winter_clear'):await cloudSky(sky,sunDir)
   if(ovc){scene.background=ovc;scene.backgroundIntensity=1.7;scene.backgroundRotation.set(0,rot,0)}
   scene.add(skyDome)
   const sun=new T.DirectionalLight(overcast?0xe8eef5:winter?0xffe6cc:0xffdab4,overcast?.45:3.5)
@@ -154,7 +155,7 @@ async function main(){
 
   scene.add(world,train)
   if(params.get('gi')!=='0'){
-    const gi=parseGI(await bin(winter?'../data/gi_winter.bin':'../data/gi.bin'))
+    const gi=parseGI(await bin(overcast?'../data/gi_winter.bin':winter?'../data/gi_winter_clear.bin':'../data/gi.bin'))
     console.log('gi materials',applyGI(scene,gi,Number(params.get('gis')??1.8)))
   }
   world.traverse(o=>{if(o instanceof T.Mesh){o.receiveShadow=true;o.castShadow=o.castShadow||!(o.material as any).map?.name?.startsWith('photo')}})
