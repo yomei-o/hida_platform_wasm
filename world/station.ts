@@ -1,7 +1,7 @@
 // The station in the track frame (local x = v across, local z = u along).
 // Positions from GSI / OSM (see frame.ts); looks from photos of the station.
 import * as T from 'three'
-import { recordFlipped, paintPatina, bunch, at, leafy, box, span, gable, mat, concrete, weeds, canvasMat, siding, plaster, checker, random, walkedAsphalt, paintedSteel, FONT, type Season } from '../scene/kit'
+import { recordFlipped, paintPatina, bunch, at, leafy, leafMat, box, span, gable, mat, concrete, weeds, canvasMat, siding, plaster, checker, random, walkedAsphalt, paintedSteel, FONT, type Season } from '../scene/kit'
 import { buildBuilding } from '../scene/building'
 import { buildTrain } from '../scene/train'
 import { BLD as OLD_BLD } from '../scene/layout'
@@ -295,9 +295,9 @@ function lineside(g:T.Group){
     const tree=r()<.06
     leafy(hedge,r,T3+4.6+r()*2,.5,u,tree?2.6+r()*1.2:1.2+r()*1.2,tree?3+r()*1.5:.5+r()*.9,tree?2.6+r():1.3+r()*1.2)
   }
-  const greens=[0x1a2b14,0x24391a,0x324c22,0x40602a]
+  const greens=[0x284020,0x34502a,0x446632,0x587c3c]
   for(let k=0;k<4;k++){
-    bunch(g,mat(greens[k],{rough:.95,organic:true}),hedge[k])
+    bunch(g,leafMat(greens[k]),hedge[k])
     bunch(g,mat([0x3d4a20,0x55602a,0x6a6e32,0x8a7650][k],{rough:.95,organic:true,side:T.DoubleSide}),wd[k])
   }
 }
@@ -326,8 +326,8 @@ function leftside(g:T.Group,ground:{height:(x:number,z:number)=>number}){
     const trunk=mat(0x4a3a2e,{rough:.9})
     box(g,trunk,tv,ty+1.4,tu,.25,2.8,.25,{rz:.05})
     leafy(out,r,tv,ty+1.8,tu,4.2,4.2,4)
-    const greens=[0x1c2e16,0x26401c,0x355626,0x47692e]
-    for(let k=0;k<4;k++)bunch(g,mat(greens[k],{rough:.95,organic:true}),out[k])
+    const greens=[0x2a4220,0x36522a,0x466a32,0x5a7e3c]
+    for(let k=0;k<4;k++)bunch(g,leafMat(greens[k]),out[k])
   }
   // cars on the lot behind the bank (in rows, a few gaps, the colours of Japanese cars)
   const cols=[0xf2f2f0,0xe8e8e6,0x9ea3a8,0x2b2d30,0x6b7178,0x7a2a26,0x2f4a6a,0xd8d0bc]

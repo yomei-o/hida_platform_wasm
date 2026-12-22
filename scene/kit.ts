@@ -454,28 +454,69 @@ export function block(x0:number,z0:number,x1:number,z1:number,y0:number,y1:numbe
 }
 
 // Many small pieces of one material merged into one mesh (fewer draw calls / clusters).
+// Pieces with their own UVs (leaf cards) keep them; others get zero UVs.
 export function bunch(g:T.Group,m:T.Material,geos:T.BufferGeometry[]){
   if(!geos.length)return
-  const mg=mergeGeometries(geos.map(x=>{x.deleteAttribute('uv');x.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(x.attributes.position.count*2),2));return x.index?x.toNonIndexed():x}),false)
+  const mg=mergeGeometries(geos.map(x=>{
+    if(!x.userData.keepUV){x.deleteAttribute('uv');x.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(x.attributes.position.count*2),2))}
+    return x.index?x.toNonIndexed():x}),false)
   if(mg)g.add(new T.Mesh(mg,m))
 }
 export const at=(geo:T.BufferGeometry,x:number,y:number,z:number,sx=1,sy=1,sz=1,ry=0,rz=0,rx=0)=>{
   const m=new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),new T.Vector3(sx,sy,sz))
-  return geo.clone().applyMatrix4(m)
+  const c=geo.clone().applyMatrix4(m);c.userData={...geo.userData};return c
 }
 
-// Leafy clump: many small tufts in a ragged mound, darker inside, gaps between them.
+// Foliage as alpha-tested cards (both renderers cut them out): a texture of needle tufts
+// (pine) or small leaves (azalea, hedge, broadleaf), tinted per shade class.
+const leafTex=new Map<string,T.MeshStandardMaterial>()
+export function leafMat(tone:number,kind:'needle'|'leaf'='leaf'){
+  const key=tone+kind
+  let m=leafTex.get(key)
+  if(!m){
+    const r=random(kind==='needle'?5:9)
+    m=canvasMat(128,128,(c,w,h)=>{
+      c.clearRect(0,0,w,h)
+      const col=new T.Color(tone)
+      const shade=(k:number)=>`rgb(${Math.min(255,col.r*255*k)|0},${Math.min(255,col.g*255*k)|0},${Math.min(255,col.b*255*k)|0})`
+      if(kind==='needle'){
+        // tufts of needles radiating from small centres
+        for(let t=0;t<9;t++){
+          const cx=16+r()*96,cy=16+r()*96
+          for(let i=0;i<40;i++){const a=r()*6.283,L=8+r()*16;c.strokeStyle=shade(.6+r()*.7);c.lineWidth=1.2+r()*.8
+            c.beginPath();c.moveTo(cx,cy);c.lineTo(cx+Math.cos(a)*L,cy+Math.sin(a)*L);c.stroke()}
+        }
+      }else{
+        for(let i=0;i<70;i++){
+          const x=12+r()*104,y=12+r()*104,a=r()*6.283,L=5+r()*7
+          c.fillStyle=shade(.55+r()*.8)
+          c.beginPath();c.ellipse(x,y,L,L*.5,a,0,7);c.fill()
+        }
+      }
+    },{rough:.9})
+    m.alphaTest=.5;m.side=T.DoubleSide;m.userData.organic=true
+    leafTex.set(key,m)
+  }
+  return m
+}
+
+// Leafy clump: many small crossed cards in a ragged mound, with normals pointing out of the
+// clump (so it shades as a volume), sorted into shade classes: interior / middle / crown.
 export function leafy(out:T.BufferGeometry[][],r:()=>number,x:number,y:number,z:number,w:number,h:number,d:number){
-  const tuft=new T.IcosahedronGeometry(1,0)   // 20 faces, with round normals so facets do not show
-  {const p=tuft.attributes.position,nn=tuft.attributes.normal;for(let i=0;i<p.count;i++){const v=new T.Vector3(p.getX(i),p.getY(i),p.getZ(i)).normalize();nn.setXYZ(i,v.x,v.y,v.z)}}
-  const n=Math.round(10+w*d*h*9)
+  const card=new T.PlaneGeometry(1,1);card.userData.keepUV=true
+  const n=Math.round(8+w*d*h*7)
+  const cy=y+h*.45
   for(let k=0;k<n;k++){
-    // points in an ellipsoid, biased outward and up (the crown), a few hanging low
-    const a=r()*6.283,b=Math.acos(1-r()*1.6),rr=.55+.45*Math.sqrt(r())
+    const a=r()*6.283,b=Math.acos(1-r()*1.6),rr=.5+.5*Math.sqrt(r())
     const px=Math.sin(b)*Math.cos(a)*rr,py=Math.cos(b)*rr,pz=Math.sin(b)*Math.sin(a)*rr
-    const s=(.1+r()*.17)*Math.min(w,d,1.6)
-    const shade=py<.3?0:py<.7?1:2   // interior / middle / sunlit crown
-    out[Math.min(3,shade+(r()<.25?1:0))].push(at(tuft,x+px*w*.5,y+py*h,z+pz*d*.5,s*(.7+r()*.9),s*(.5+r()*.6),s*(.7+r()*.9),r()*3,(r()-.5)*.8,(r()-.5)*.8))
+    const s=(.35+r()*.35)*Math.min(w,d,1.6)
+    const shade=py<.3?0:py<.7?1:2
+    const X=x+px*w*.5,Y=y+py*h,Z=z+pz*d*.5
+    for(const extra of [0,1.5708]){
+      const gq=at(card,X,Y,Z,s,s,s,r()*6.283+extra,(r()-.5)*1.2,(r()-.5)*1.2)
+      const nrm=new T.Vector3(X-x,(Y-cy)*1.5,Z-z).normalize(),na=gq.attributes.normal
+      for(let i=0;i<na.count;i++)na.setXYZ(i,nrm.x,nrm.y,nrm.z)
+      out[Math.min(3,shade+(r()<.25?1:0))].push(gq)
+    }
   }
 }
-

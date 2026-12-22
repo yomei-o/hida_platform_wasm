@@ -5,7 +5,7 @@
 // a brown pent roof over the ground-floor windows, a low annex to the south
 // with the station's name board on its roof, and the paved forecourt.
 import * as T from 'three'
-import { box, span, ground, mat, canvasMat, floor, block, plaster, namako, siding, paving, hipRoof, archWall, concrete, random, leafy, bunch,
+import { box, span, ground, mat, canvasMat, floor, block, plaster, namako, siding, paving, hipRoof, archWall, concrete, random, leafy, bunch, leafMat, walkedAsphalt, paintPatina,
   FONT, type Season } from './kit'
 import { PLAT, TOWN, BLD, P1 } from './layout'
 
@@ -258,7 +258,41 @@ export function buildBuilding(g:T.Group,season:Season){
   box(g,mat(0x3a8a4a,{rough:.5}),bx,TOWN+1.1,bz,.25,.4,.2)
   block(bx-.55,bz-.55,bx+.55,bz+.55,TOWN-.1,TOWN+.1)
   // The forecourt itself: pavers (it was the blurred aerial photo).
-  ground(g,winter?mat(0xe9edf2,{rough:.9}):paving(),23.4,-27.5,51,30.5,TOWN+.012,4,2)
+  // An old forecourt: a pavement of grey concrete slabs along the building, a kerb, then worn
+  // asphalt with faded taxi and parking marks, drains, bollards, a bus-stop sign and bicycles.
+  ground(g,winter?mat(0xe9edf2,{rough:.9}):concrete('#9a958b'),23.4,-27.5,27.4,30.5,TOWN+.012,.9,1)
+  ground(g,winter?mat(0xe9edf2,{rough:.9}):walkedAsphalt('#8c877e'),27.4,-27.5,51,30.5,TOWN+.008,11,2)
+  if(!winter){
+    const kerb=concrete('#8f8a80',false)
+    box(g,kerb,27.45,TOWN+.06,1.5,.18,.14,58)
+    const paint=mat(0xbdb8ab,{rough:.9}),ypaint=mat(0xb79d4a,{rough:.9})
+    // taxi bays along the kerb (faded yellow), parking bays farther out (faded white)
+    for(let z=-24;z<=-6;z+=5.5)box(g,ypaint,29.9,TOWN+.016,z,5,.004,.12)
+    box(g,ypaint,32.4,TOWN+.016,-15,.12,.004,19)
+    for(let z=8;z<=28;z+=2.6)box(g,paint,46,TOWN+.016,z,5,.004,.1)
+    for(const z of [-26,-12,4,18])box(g,mat(0x2a2826,{rough:.6,metal:.3}),27.75,TOWN+.014,z,.4,.01,.9)   // drains
+    const bol=concrete('#a29d93',false)
+    for(let z=-6;z<=6;z+=1.6)if(Math.abs(z)>2.2){const m=new T.Mesh(new T.CylinderGeometry(.09,.11,.75,10),bol);m.position.set(27.2,TOWN+.38,z);g.add(m)}
+    // bus stop: a pole with a round sign and a timetable board
+    const pole=mat(0x6e7072,{rough:.6,metal:.3})
+    box(g,pole,28,TOWN+1.3,20,.07,2.6,.07)
+    const bs=canvasMat(128,128,(c,w,h)=>{c.fillStyle='#c8c2b2';c.beginPath();c.arc(64,64,62,0,7);c.fill();c.fillStyle='#3b6a3c';c.beginPath();c.arc(64,64,50,0,7);c.fill()
+      c.fillStyle='#e8e4d8';c.font=`bold 34px ${FONT}`;c.textAlign='center';c.fillText('バス',64,76);paintPatina(c,w,h,{rust:1,stains:1,seed:5})},{rough:.6})
+    const disc=new T.Mesh(new T.CircleGeometry(.3,20),bs);disc.position.set(28,TOWN+2.5,20);disc.rotation.y=-Math.PI/2;g.add(disc)
+    box(g,mat(0xd8d2c0,{rough:.7}),28,TOWN+1.5,20,.04,.6,.45)
+    // bicycles parked by the annex (a frame of tubes, two wheels, a saddle)
+    const tube=mat(0x5a5e62,{rough:.5,metal:.5}),tyre=mat(0x1c1c1c,{rough:.8})
+    const br=random(31),cols=[0x9a2a24,0x30425a,0xc8c4b8,0x2d2d2d,0x4a6a40]
+    for(let i=0;i<7;i++){
+      const bz=6.6+i*.62,bx=24.4+(br()-.5)*.2,ry=Math.PI/2+(br()-.5)*.15,fc=mat(cols[Math.floor(br()*cols.length)],{rough:.4,metal:.4})
+      const bk=new T.Group();bk.position.set(bx,TOWN,bz);bk.rotation.y=ry
+      for(const wx of [-.55,.55]){const w=new T.Mesh(new T.TorusGeometry(.32,.025,6,20),tyre);w.position.set(wx,.34,0);bk.add(w)}
+      const rod=(x0:number,y0:number,x1:number,y1:number,m:T.Material)=>{const L=Math.hypot(x1-x0,y1-y0),c=new T.Mesh(new T.CylinderGeometry(.018,.018,L,5),m);c.position.set((x0+x1)/2,(y0+y1)/2,0);c.rotation.z=Math.atan2(x0-x1,y1-y0);bk.add(c)}
+      rod(-.55,.34,-.05,.36,fc);rod(-.05,.36,.35,.8,fc);rod(-.55,.34,-.15,.8,fc);rod(-.15,.8,.35,.8,fc);rod(.55,.34,.35,.8,fc);rod(.35,.8,.3,1.0,tube)
+      box(bk,tyre,-.2,.86,0,.22,.05,.1);box(bk,tube,.3,1.0,0,.05,.03,.5)
+      g.add(bk)
+    }
+  }
   // Planter: a low curb of grey granite, dark soil, and clipped azaleas as
   // separate rounded mounds of two greens (the solid green box read as a
   // painted slab), with a few garden stones.
@@ -276,31 +310,43 @@ export function buildBuilding(g:T.Group,season:Season){
       if(Math.hypot(x-30.4,z-.4)<1.1)continue   // the pine's foot
       leafy(out,rr,x,TOWN+.3,z,.9+rr()*.7,.5+rr()*.35,.9+rr()*.7)
     }
-    const ag=winter?[0xdfe6ec,0xe4eaef,0xe8edf2,0xecf0f4]:[0x1b2b15,0x26391c,0x34492a,0x45592f]
-    for(let k=0;k<4;k++)bunch(g,mat(ag[k],{rough:.95,organic:true}),out[k])
+    const ag=winter?[0xdfe6ec,0xe4eaef,0xe8edf2,0xecf0f4]:[0x2a4020,0x385228,0x4a6632,0x5e7a3c]
+    for(let k=0;k<4;k++)bunch(g,leafMat(ag[k]),out[k])
     void greens
     const stoneM=concrete('#7d776d',false)
     for(const [x,z,r] of [[27.6,1.9,.35],[34.4,-1.8,.42],[32.2,2.2,.28]]){
       const st=new T.Mesh(new T.DodecahedronGeometry(r,0),stoneM);st.position.set(x,TOWN+.4,z);st.scale.set(1.3,.6,1);g.add(st)
     }
   }
-  const trunk=mat(0x6b4b3a,{rough:.9})
-  const tr=(a:T.Vector3Like,b:T.Vector3Like,r:number)=>{
+  // A garden pine (matsu): a trunk bent this way and that, with plated bark, and cloud-pruned
+  // pads in layers at the ends of the branches, each a flat mat of needle tufts.
+  const bark=canvasMat(64,128,(c,w,h)=>{
+    c.fillStyle='#4d3a2e';c.fillRect(0,0,w,h)
+    const r=random(23)
+    for(let i=0;i<60;i++){c.fillStyle=`rgba(${r()<.5?'25,18,14':'120,95,75'},${.3+r()*.4})`;const x=r()*w,y=r()*h;c.fillRect(x,y,4+r()*10,6+r()*18)}
+    for(let x=0;x<w;x+=6+r()*6){c.fillStyle='rgba(15,10,8,.6)';c.fillRect(x,0,1.5,h)}
+  },{repeat:true,rough:.95})
+  const tr=(a:T.Vector3Like,b:T.Vector3Like,r0:number,r1:number)=>{
     const v=new T.Vector3(b.x-a.x,b.y-a.y,b.z-a.z)
-    const m=new T.Mesh(new T.CylinderGeometry(r*.8,r,v.length(),7),trunk)
+    const geo=new T.CylinderGeometry(r1,r0,v.length(),9)
+    const uv=geo.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*2,uv.getY(i)*v.length()/1.2)
+    const m=new T.Mesh(geo,bark)
     m.position.set((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2)
     m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.normalize());g.add(m)
   }
-  const base={x:30.5,y:TOWN+.4,z:.5},top={x:29.6,y:TOWN+9,z:-.3}
-  tr(base,{x:30.1,y:TOWN+4.5,z:.2},.22);tr({x:30.1,y:TOWN+4.5,z:.2},top,.16)
-  const needles=mat(winter?0x3c4b3a:0x2e4a2c,{rough:.95,organic:true}),needles2=mat(winter?0x34423a:0x243d22,{rough:.95,organic:true})
-  for(const [x,y,z,r] of [[29.2,TOWN+5.6,-1.6,1.4],[31.3,TOWN+6.4,1.4,1.3],[29.0,TOWN+7.6,.9,1.2],[30.6,TOWN+8.4,-1.0,1.0],[29.7,TOWN+9.2,-.2,.9]]){
-    tr({x:30.0,y:y-.6,z:0},{x,y,z},.07)
-    // Each pad is a flat cloud of needle tufts (as a clipped pine), ragged at the edge.
-    {const pr=random(Math.round(x*100+y*10)),po:T.BufferGeometry[][]=[[],[],[],[]]
-     leafy(po,pr,x,y-.25*r,z,2*r,.55*r,2*r)
-     for(let k=0;k<4;k++)bunch(g,k<2?needles2:needles,po[k])}
-    if(winter){const s=new T.Mesh(new T.SphereGeometry(r*.85,8,4),mat(SNOW,{rough:.95}));s.position.set(x,y+.18,z);s.scale.set(1,.22,1);g.add(s)}
+  const spine=[[30.5,TOWN+.4,.5,.26],[30.9,TOWN+1.8,.2,.23],[30.2,TOWN+3.2,-.3,.2],[29.6,TOWN+4.6,.1,.17],[30.1,TOWN+6.0,.4,.14],[29.8,TOWN+7.4,-.1,.11],[29.9,TOWN+8.6,0,.08]]
+  for(let i=0;i+1<spine.length;i++){const [x0,y0,z0,r0]=spine[i],[x1,y1,z1,r1]=spine[i+1];tr({x:x0,y:y0,z:z0},{x:x1,y:y1,z:z1},r0,r1)}
+  const needleTones=winter?[0x34423a,0x3c4b3a,0x46564a,0x55665a]:[0x2c4326,0x3a522c,0x4a6634,0x5c7a3e]
+  const pads=[[27.6,TOWN+4.4,-1.8,1.5,3],[33.0,TOWN+5.2,1.6,1.4,2],[28.2,TOWN+6.3,1.5,1.2,4],[31.8,TOWN+6.9,-1.4,1.1,3],[29.0,TOWN+8.0,-.6,1.0,5],[30.8,TOWN+8.4,.9,.8,5],[29.9,TOWN+9.3,0,.75,6]]
+  const po:T.BufferGeometry[][]=[[],[],[],[]],pr=random(808)
+  for(const [x,y,z,r,si] of pads){
+    const [sx,sy,sz]=spine[si]
+    // a branch from the trunk out to the pad, kinked once
+    const mid={x:(sx+x)/2+(pr()-.5)*.4,y:(sy+y)/2+.2,z:(sz+z)/2+(pr()-.5)*.4}
+    tr({x:sx,y:sy,z:sz},mid,.08,.06);tr(mid,{x,y:y-.1,z},.06,.04)
+    leafy(po,pr,x,y-.2*r,z,2.2*r,.5*r,2.2*r)
+    if(winter){const sn=new T.Mesh(new T.SphereGeometry(r*.85,8,4),mat(SNOW,{rough:.95}));sn.position.set(x,y+.18,z);sn.scale.set(1,.22,1);g.add(sn)}
   }
+  for(let k=0;k<4;k++)bunch(g,leafMat(needleTones[k],'needle'),po[k])
   block(26,-3.2,36,3.2,TOWN-.1,TOWN+.1)
 }
