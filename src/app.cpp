@@ -37,7 +37,7 @@ struct App {
   int target=0;      // era being travelled to
   float fade=0;      // 0..1..0 white-out while crossing years
   bool crossing=false;
-  double time=0,rail=0;
+  double time=0,rail=16;   // start with the train standing at platform 1
   float scale=1;
   DrawStats stats;
   float info[16];
@@ -264,7 +264,8 @@ API uint32_t* tp_frame(float dt,int w,int h) {
   f.resize(w,h);
   Camera& c=app->cam;
   float aspect=(float)w/h;
-  c.fovY=aspect<1?std::clamp(68+(1-aspect)*28,67.f,84.f):std::clamp(68-(aspect-1)*9,52.f,67.f);
+  // A longer lens than a game's: the mountains stand up behind the station.
+  c.fovY=aspect<1?std::clamp(60+(1-aspect)*28,60.f,78.f):std::clamp(56-(aspect-1)*8,44.f,56.f);
   // A local train from Takayama (south, +z) runs in on track 1, stops at the
   // platform for 40 s and leaves for Toyama (north): every 150 s.
   float t=(float)std::fmod(app->rail+20,150.0),dz;

@@ -258,7 +258,13 @@ export function buildTown(g:T.Group,season:Season){
   for(let x=56;x<300;x+=11+r()*4){place(x,-14-r()*3,0);place(x,14+r()*3,Math.PI)}
   for(let z=-130;z<-30;z+=12+r()*3)place(43+r()*2,z,Math.PI/2)
   for(let z=30;z<150;z+=12+r()*3)place(43+r()*2,z,Math.PI/2)
-  for(let z=-130;z<150;z+=13+r()*4){if(Math.abs(z)<32||(z>-108&&z<-82))continue;place(21-r()*1.5,z,-Math.PI/2)}
+  for(let z=-130;z<150;z+=13+r()*4){if(Math.abs(z)<32||(z>-125&&z<-45))continue;place(21-r()*1.5,z,-Math.PI/2)}
+  // By the footbridge: a grove instead of houses, framing the view down the line.
+  for(let z=-118;z<-50;z+=4.5+r()*3){
+    if(z>-99&&z<-91)continue
+    const x=19+r()*7
+    if(r()<.8)broadleaf(g,x,z,6+r()*4,season);else cedar(g,x+4,z,12+r()*7,season)
+  }
   for(let k=0;k<110;k++){
     const x=62+r()*250,z=-280+r()*560
     if(Math.abs(z)<24)continue

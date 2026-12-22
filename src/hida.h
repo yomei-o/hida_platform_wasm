@@ -100,6 +100,7 @@ struct Sky {
   int w=0,h=0;
   std::vector<float> rgb;
   float uSun=.595f;  // where the sun's azimuth sits in the panorama
+  float elevSun=-9;  // the sun's elevation in the panorama (found at load)
   Vec3 at(Vec3 ray,Vec3 sun) const;
 };
 
@@ -115,6 +116,11 @@ struct Era {
   float fogDensity=.0006f,exposure=1.08f,grade=0;
   float groundAlbedo=.2f;
   float skyGain=1;          // scales the sky's light on surfaces (not the sky itself)
+  // The look: sunlit haze toward the sun, bloom, and a colour grade.
+  Vec3 glow{0,0,0};         // in-scattered sunlight at full haze, looking at the sun
+  float hazeDist=900;       // metres for the haze to reach 63 %
+  float bloom=.1f,sat=1.1f,contrast=1.05f;
+  Vec3 shadowTint{.94f,.98f,1.06f},lightTint{1.05f,1.f,.93f};
   Vec3 indoor{0,0,0};       // room lights, added to indoor materials
   bool lampsOn=false;
   Sky sky;

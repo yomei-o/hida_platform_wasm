@@ -186,10 +186,18 @@ bool loadSky(const uint8_t* data,size_t size,Sky& sky) {
   uint32_t w,h;memcpy(&w,data+4,4);memcpy(&h,data+8,4);
   if(size!=12+(size_t)w*h*4)return false;
   sky.w=w;sky.h=h;sky.rgb.resize((size_t)w*h*3);
+  float best=0;size_t at=0;
   for(size_t i=0;i<(size_t)w*h;i++){
     const uint8_t* q=data+12+i*4;
     float sc=q[3]?std::ldexp(1.f,(int)q[3]-128-8):0;
     for(int k=0;k<3;k++)sky.rgb[i*3+k]=(q[k]+.5f)*sc;
+    float m=sky.rgb[i*3]+sky.rgb[i*3+1]+sky.rgb[i*3+2];
+    if(i<(size_t)w*h/2&&m>best){best=m;at=i;}
+  }
+  // A clear sun (far brighter than the sky) fixes where the panorama's sun is.
+  if(best>300){
+    sky.uSun=((at%w)+.5f)/w;
+    sky.elevSun=(.5f-((at/w)+.5f)/h)*3.14159265f;
   }
   return true;
 }
@@ -204,6 +212,11 @@ Vec3 Sky::at(Vec3 ray,Vec3 sun) const {
   if(!w)return {.5f,.5f,.5f};
   float elev=std::asin(std::clamp(ray.y,-1.f,1.f));
   float azi=std::atan2(ray.z,ray.x)-std::atan2(sun.z,sun.x);
+  // Tilt the panorama so its sun sits at our sun's height; the zenith stays.
+  if(elevSun>-1){
+    float sh=std::asin(std::clamp(sun.y,-1.f,1.f));
+    elev-=(sh-elevSun)*(1-smoothstep(sh,1.55f,elev));
+  }
   float u=uSun+azi*.15915494f,v=.5f+elev*.31830989f;
   u-=std::floor(u);
   v=std::clamp(v,0.f,1.f);
@@ -226,17 +239,26 @@ Vec3 Sky::at(Vec3 ray,Vec3 sun) const {
 // The station's tracks run north (-z) to south (+z); east is +x.
 static void setupEra(Era& e) {
   if(e.name=="dusk"){
-    e.sun=normalize({-.95f,.085f,.3f});e.sunPower={11.f,4.6f,1.5f};
-    e.fog={.55f,.40f,.36f};e.fogDensity=.00042f;e.exposure=1.35f;e.grade=0;e.skyGain=.42f;
+    // The sun just above the western ridge: long gold light, orange haze.
+    e.sun=normalize({-.93f,.1f,.35f});e.sunPower={12.5f,5.6f,1.9f};
+    e.fog={.5f,.36f,.31f};e.fogDensity=.0005f;e.exposure=1.08f;e.grade=0;e.skyGain=.72f;
     e.groundAlbedo=.2f;e.indoor={.5f,.43f,.33f};e.lampsOn=true;
+    e.glow={1.25f,.56f,.2f};e.hazeDist=900;e.bloom=.16f;e.sat=1.18f;e.contrast=1.08f;
+    e.shadowTint={.86f,.92f,1.12f};e.lightTint={1.1f,.98f,.86f};
   }else if(e.name=="snow"){
     e.sun=normalize({-.35f,.62f,.7f});e.sunPower={1.1f,1.12f,1.18f};
     e.fog={.66f,.69f,.74f};e.fogDensity=.0011f;e.exposure=.86f;e.grade=.35f;
     e.groundAlbedo=.62f;e.indoor={.42f,.4f,.36f};e.lampsOn=true;
+    e.glow={.18f,.19f,.22f};e.hazeDist=500;e.bloom=.12f;e.sat=1.0f;e.contrast=1.04f;
+    e.shadowTint={.92f,.97f,1.08f};e.lightTint={1.02f,1.f,.98f};
   }else{
-    e.sun=normalize({-.48f,1,.62f});e.sunPower={9.8f,9.3f,8.3f};
-    e.fog={.6f,.7f,.84f};e.fogDensity=.00032f;e.exposure=1.0f;e.grade=0;
+    // Summer afternoon: the sun low in the south-west, behind the view
+    // down the line, so the town and the slopes catch it from the side.
+    e.sun=normalize({-.62f,.42f,.66f});e.sunPower={10.8f,9.2f,7.2f};
+    e.fog={.62f,.7f,.82f};e.fogDensity=.0003f;e.exposure=1.0f;e.grade=0;
     e.groundAlbedo=.2f;e.indoor={.3f,.29f,.26f};e.lampsOn=false;
+    e.glow={.62f,.52f,.4f};e.hazeDist=1600;e.bloom=.11f;e.sat=1.16f;e.contrast=1.07f;
+    e.shadowTint={.9f,.96f,1.1f};e.lightTint={1.06f,1.0f,.92f};
   }
 }
 

@@ -142,7 +142,7 @@ export function weeds(grass=false){
     const r=random(grass?41:43)
     c.fillStyle=grass?'#5b6b3c':'#857b6a';c.fillRect(0,0,w,h)
     for(let i=0;i<30;i++){
-      c.fillStyle=grass?`rgba(${70+r()*40|0},${90+r()*40|0},${40+r()*20|0},.35)`:`rgba(${60+r()*40|0},${85+r()*40|0},${40+r()*20|0},.55)`
+      c.fillStyle=grass?`rgba(${70+r()*40|0},${90+r()*40|0},${40+r()*20|0},.18)`:`rgba(${70+r()*40|0},${85+r()*35|0},${50+r()*20|0},.28)`
       c.beginPath();c.ellipse(r()*w,r()*h,10+r()*40,8+r()*30,r()*3,0,7);c.fill()
     }
     for(let i=0;i<4000;i++){

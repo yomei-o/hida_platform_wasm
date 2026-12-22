@@ -63,9 +63,10 @@ int main(int argc,char** argv) {
   for(size_t i=0;i<scene.eras.size();i++)if(scene.eras[i].name==era)ei=(int)i;
   tp::Frame f;f.resize(W,H);
   float aspect=(float)W/H;
-  cam.fovY=aspect<1?68:std::max(52.f,std::min(67.f,68-(aspect-1)*9));
+  cam.fovY=aspect<1?60:std::max(44.f,std::min(56.f,56-(aspect-1)*8));
   tp::DrawStats st;
   for(int k=0;k<6;k++)st=tp::render(scene,ei,cam,f,dz,dz>-400&&dz<400);
+  f.frameNo=0;
   tp::tonemap(scene,ei,f);
   printf("render %.1f ms: %d clusters (%d occluded), %lld vertices, %d triangles, %lld px shaded\n",
     st.ms,st.clusters,st.occluded,st.vertices,st.triangles,st.pixels);

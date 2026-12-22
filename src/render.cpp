@@ -712,10 +712,108 @@ DrawStats render(const Scene& s,int ei,const Camera& cam,Frame& f,float trainDz,
   return st;
 }
 
+// ---- the look: sunlit haze, bloom, then the tone curve, grade and grain.
+
+// Sunlight scattered toward the eye: strong around the sun, growing with
+// distance. Sky pixels count as far away.
+static void sunHaze(const Era& e,Frame& f){
+  if(e.glow.x+e.glow.y+e.glow.z<=0)return;
+  const int W=f.w,H=f.h;
+  const Frame::View& c=f.cur;
+  int nb=std::min(H,g_pool.threads()*2);
+  g_pool.run(nb,[&](int b){
+    for(int y=H*b/nb;y<H*(b+1)/nb;y++){
+      float ny=(1-2*(y+.5f)/H)/c.fy;
+      for(int x=0;x<W;x++){
+        size_t i=(size_t)y*W+x;
+        float nx=(2*(x+.5f)/W-1)/c.fx;
+        Vec3 d=normalize(c.right*nx+c.up*ny-c.back);
+        float mu=std::max(0.f,dot(d,e.sun));
+        // Henyey-Greenstein-ish lobes: a wide one and a tight one.
+        float m2=mu*mu,m4=m2*m2,m8=m4*m4;
+        float phase=.10f+.45f*m4+.45f*m8*m8*m2;
+        float q=f.depth[i];
+        float dist=q>0?1/q:4000;
+        float amt=1-std::exp(-dist/e.hazeDist);
+        if(q<=0)amt*=.55f;
+        // Less haze looking up: the air thins.
+        amt*=1-.6f*std::max(0.f,d.y);
+        float* o=&f.color[i*3];
+        float k=phase*amt;
+        o[0]+=e.glow.x*k;o[1]+=e.glow.y*k;o[2]+=e.glow.z*k;
+      }
+    }
+  });
+}
+
+// Bloom: bright parts bleed light into their surroundings. A quarter-size
+// bright pass, blurred at two sizes, added back.
+static void bloom(const Era& e,Frame& f){
+  if(e.bloom<=0)return;
+  const int W=f.w,H=f.h;
+  const int S=4,bw=(W+S-1)/S,bh=(H+S-1)/S;
+  if(bw<4||bh<4)return;
+  static std::vector<float> a,t,b2;
+  a.assign((size_t)bw*bh*3,0);t.assign(a.size(),0);
+  float ex=e.exposure;
+  for(int y=0;y<bh;y++)for(int x=0;x<bw;x++){
+    float s[3]={0,0,0};int n=0;
+    for(int dy=0;dy<S;dy++)for(int dx=0;dx<S;dx++){
+      int xx=std::min(W-1,x*S+dx),yy=std::min(H-1,y*S+dy);
+      const float* p=&f.color[((size_t)yy*W+xx)*3];
+      s[0]+=p[0];s[1]+=p[1];s[2]+=p[2];n++;
+    }
+    float r=s[0]/n*ex,g=s[1]/n*ex,bl=s[2]/n*ex;
+    float l=r*.2126f+g*.7152f+bl*.0722f;
+    // Soft knee from 0.75 up.
+    float k=std::max(0.f,l-.75f);k=k*k/(k+.35f);
+    float sc=l>0?k/l:0;
+    float* o=&a[((size_t)y*bw+x)*3];o[0]=r*sc;o[1]=g*sc;o[2]=bl*sc;
+  }
+  auto blur=[&](std::vector<float>& img,int rad){
+    std::vector<float> w(rad+1);float sum=0;
+    for(int i=0;i<=rad;i++){w[i]=std::exp(-(float)(i*i)/(2*(rad*.45f)*(rad*.45f)));sum+=i?2*w[i]:w[i];}
+    for(auto& v:w)v/=sum;
+    for(int y=0;y<bh;y++)for(int x=0;x<bw;x++)for(int k=0;k<3;k++){
+      float s=0;for(int i=-rad;i<=rad;i++){int xx=std::clamp(x+i,0,bw-1);s+=img[((size_t)y*bw+xx)*3+k]*w[std::abs(i)];}
+      t[((size_t)y*bw+x)*3+k]=s;
+    }
+    for(int y=0;y<bh;y++)for(int x=0;x<bw;x++)for(int k=0;k<3;k++){
+      float s=0;for(int i=-rad;i<=rad;i++){int yy=std::clamp(y+i,0,bh-1);s+=t[((size_t)yy*bw+x)*3+k]*w[std::abs(i)];}
+      img[((size_t)y*bw+x)*3+k]=s;
+    }
+  };
+  b2=a;
+  int r1=std::max(2,bw/80),r2=std::max(4,bw/18);
+  blur(a,r1);blur(b2,r2);
+  float s1=e.bloom*.6f/ex,s2=e.bloom/ex;
+  int nb=std::min(H,g_pool.threads()*2);
+  g_pool.run(nb,[&](int b){
+    for(int y=H*b/nb;y<H*(b+1)/nb;y++){
+      float fy=std::clamp((y+.5f)/S-.5f,0.f,(float)bh-1.001f);int y0=(int)fy;float ay=fy-y0;int y1=std::min(bh-1,y0+1);
+      for(int x=0;x<W;x++){
+        float fx=std::clamp((x+.5f)/S-.5f,0.f,(float)bw-1.001f);int x0=(int)fx;float ax=fx-x0;int x1=std::min(bw-1,x0+1);
+        float* o=&f.color[((size_t)y*W+x)*3];
+        for(int k=0;k<3;k++){
+          auto at=[&](const std::vector<float>& m){
+            return (m[((size_t)y0*bw+x0)*3+k]*(1-ax)+m[((size_t)y0*bw+x1)*3+k]*ax)*(1-ay)+
+                   (m[((size_t)y1*bw+x0)*3+k]*(1-ax)+m[((size_t)y1*bw+x1)*3+k]*ax)*ay;
+          };
+          o[k]+=at(a)*s1+at(b2)*s2;
+        }
+      }
+    }
+  });
+}
+
 // optics.ts: vignette, exposure, the "shoulder" curve, saturation and sRGB.
 void tonemap(const Scene& s,int ei,Frame& f) {
-  float exposure=s.eras[ei].exposure,ab=s.eras[ei].grade;
+  const Era& E=s.eras[ei];
+  sunHaze(E,f);
+  bloom(E,f);
+  float exposure=E.exposure,ab=E.grade;
   const int W=f.w,H=f.h;
+  unsigned seed=f.frameNo*2654435761u;
   int nb=std::min(H,g_pool.threads()*2);
   g_pool.run(nb,[&](int b){
   for(int y=H*b/nb;y<H*(b+1)/nb;y++)for(int x=0;x<W;x++){
@@ -734,6 +832,17 @@ void tonemap(const Scene& s,int ei,Frame& f) {
       o[k]=std::clamp(v,0.f,1.f);
     }
     float luma=o[0]*.23f+o[1]*.69f+o[2]*.08f;
+    // Grade: cool shadows, warm light, a little more colour and contrast.
+    {
+      float tl=std::clamp(luma*1.6f,0.f,1.f);tl=tl*tl*(3-2*tl);
+      float tint[3]={E.shadowTint.x+(E.lightTint.x-E.shadowTint.x)*tl,E.shadowTint.y+(E.lightTint.y-E.shadowTint.y)*tl,
+                     E.shadowTint.z+(E.lightTint.z-E.shadowTint.z)*tl};
+      for(int k=0;k<3;k++)o[k]*=tint[k];
+      luma=o[0]*.23f+o[1]*.69f+o[2]*.08f;
+      for(int k=0;k<3;k++)o[k]=std::max(0.f,luma+(o[k]-luma)*E.sat);
+      for(int k=0;k<3;k++)o[k]=std::clamp(.5f+(o[k]-.5f)*E.contrast,0.f,1.f);
+      luma=o[0]*.23f+o[1]*.69f+o[2]*.08f;
+    }
     float sat=.868f+(1.086f-.868f)*ab;
     for(int k=0;k<3;k++)o[k]=luma+(o[k]-luma)*sat;
     if(ab>0){
@@ -747,6 +856,9 @@ void tonemap(const Scene& s,int ei,Frame& f) {
     for(int k=0;k<3;k++){
       float v=std::max(0.f,o[k]+lift[k]*dark);
       v=v<=.0031308f?v*12.92f:1.055f*std::pow(v,1/2.4f)-.055f;
+      // Fine film grain (also hides banding in the sky).
+      unsigned hsh=(unsigned)i*747796405u+seed+k*2891336453u;hsh^=hsh>>15;hsh*=2246822519u;hsh^=hsh>>13;
+      v+=((hsh&1023)/1023.f-.5f)*(2.2f/255);
       px|=(uint32_t)std::clamp((int)(v*255+.5f),0,255)<<(8*k);
     }
     f.rgba[i]=px;
