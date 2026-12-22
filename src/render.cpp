@@ -98,7 +98,7 @@ struct DrawCtx {
   uint8_t dynamic;       // moving object (the train): no history reuse
   bool canopy=false;     // forest crowns on the aerial photo
   bool weather=false;    // grime and streaks of age (weatherK)
-  float snow=0;bool cleared=false;   // winter: snow on surfaces facing up
+  float snow=0;bool cleared=false,snowpile=false;   // winter: snow on surfaces facing up
   float pixM=0;          // one pixel's footprint in metres, per metre of depth
   // Per-pixel reflections for smooth surfaces (glass, metal, paint): the sky
   // seen in the mirror direction and the sun's highlight (GGX), as in
@@ -163,6 +163,18 @@ inline float weatherK(float x,float y,float z,Vec3 n){
   float k=.94f-.4f*sstepR(.45f,.85f,g);
   if(vert>.5f){float st=vnoise(a*3.5f,y*.35f+5);k*=1-.34f*sstepR(.5f,.9f,st)*vert;}
   return k;
+}
+
+// The snow's surface relief (render.cpp and world/gi.ts): a height of drifts, lumps and wind
+// ripples in world metres; its gradient tilts the surface normal.
+inline float snowH(float x,float z,bool walked){
+  float h=.3f*vnoise(x*.35f,z*.35f)+.07f*vnoise(x*1.7f+5,z*1.7f)+.012f*vnoise(x*1.3f,z*5.f);
+  return walked?h*.5f:h;
+}
+inline Vec3 snowNormal(float x,float z,Vec3 n,bool walked){
+  const float e=.05f;
+  float h=snowH(x,z,walked),hx=(snowH(x+e,z,walked)-h)/e,hz=(snowH(x,z+e,walked)-h)/e;
+  return normalize(Vec3(n.x-hx*n.y,n.y,n.z-hz*n.y));
 }
 
 inline float shadowTap(const Shadow& s,float lx,float ly,float z) {
@@ -333,7 +345,14 @@ void rasterTri(DrawCtx& c,const SV& v0,const SV& v1,const SV& v2) {
             }
           }
         }
-        if(c.snow>0){
+        if(c.snow>0&&c.snowpile){
+          // a heap of snow: its own smooth light, with grain, dirt low down and blue hollows
+          float wx=a[A_WX]*w,wz=a[A_WZ]*w,wy=a[A_WY]*w;
+          float hollow=1-sstepR(.3f,.65f,vnoise(wx*.9f,wz*.9f+wy));
+          float k=(.88f+.12f*vnoise(wx*9.f,wz*9.f+wy*9.f))*(1-.15f*hollow);
+          if(w*c.pixM<.03f&&vhash((int)std::floor(wx*40),(int)std::floor((wz+wy)*40))>.996f)k*=1.8f;
+          cr*=k*(1-.1f*hollow);cg*=k*(1-.04f*hollow);cb*=k*(1+.08f*hollow);
+        }else if(c.snow>0){
           // Snow: lies on what faces up, in drifts and gaps; on walked ground only in patches,
           // with dark wet slush between. Lit by the sun (shadowed) and the sky above.
           float wx=a[A_WX]*w,wz=a[A_WZ]*w;
@@ -344,10 +363,25 @@ void rasterTri(DrawCtx& c,const SV& v0,const SV& v1,const SV& v2) {
           if(c.cleared){float wet=1-.3f*c.snow*up*sstepR(.45f,.75f,1-p);cr*=wet;cg*=wet;cb*=wet;}
           if(k>0){
             const Era& E=*c.era;
-            float ndl=std::max(0.f,dot(wN,E.sun))*sh*.3183f;
+            float wy=a[A_WY]*w;
+            // Relief: drifts of a few metres, lumps, wind ripples; shading from its normals.
+            Vec3 Np=snowNormal(wx,wz,wN,c.cleared);
+            float hollow=1-sstepR(.3f,.65f,vnoise(wx*.35f,wz*.35f));
+            // wrapped sun (light carries into snow), sky light from above, bluer in the hollows
+            float ndl=std::max(0.f,(dot(Np,E.sun)+.3f)/1.3f)*sh*.3183f;
+            float sky=(.55f+.45f*Np.y)*(1-.25f*hollow);
+            Vec3 tint{1-.12f*hollow,1-.05f*hollow,1+.1f*hollow};
             float fine=vnoise(wx*9.f,wz*9.f);
-            float al=(c.cleared?.62f:.9f)*(.9f+.1f*fine);
-            float sr=(E.sunPower.x*ndl+E.skyUp.x)*al,sg=(E.sunPower.y*ndl+E.skyUp.y)*al,sb=(E.sunPower.z*ndl+E.skyUp.z*1.04f)*al;
+            float al=(c.cleared?.62f:.9f)*(.88f+.12f*fine);
+            float foot=w*c.pixM;
+            if(foot<.03f&&vhash((int)std::floor(wx*40),(int)std::floor(wz*40))>.996f)al*=1.9f;
+            if(c.cleared||wy<1.3f){   // footprints only where people walk
+              float fx=wx*2.5f,fz=wz*2.5f;int ix=(int)std::floor(fx),iz=(int)std::floor(fz);
+              if(vhash(ix+91,iz)<.3f){float dx=(fx-ix-.5f)/.14f,dz=(fz-iz-.5f)/.32f;if(dx*dx+dz*dz<1)al*=c.cleared?.72f:.85f;}
+            }
+            // grey dirt and grit low down (thrown up by trains, ploughs and shoes)
+            if(wy<.6f){float d=vnoise(wx*.5f+3,wz*.5f)*vnoise(wx*2.1f,wz*2.1f+5);al*=1-.4f*sstepR(.18f,.45f,d);}
+            float sr=(E.sunPower.x*ndl+E.skyUp.x*sky*tint.x)*al,sg=(E.sunPower.y*ndl+E.skyUp.y*sky*tint.y)*al,sb=(E.sunPower.z*ndl+E.skyUp.z*sky*tint.z*1.04f)*al;
             cr+=(sr-cr)*k;cg+=(sg-cg)*k;cb+=(sb-cb)*k;
           }
         }
@@ -499,7 +533,7 @@ void drawBand(const View& V,Frame& f,int y0,int y1,DrawStats& st,long long* coun
     }
     c.canopy=m.canopy;c.era=&e;c.pixM=2/(V.fy*H);
     c.dynamic=(it.off.x!=0||it.off.y!=0||it.off.z!=0)?1:0;
-    c.snow=(!c.basic&&!c.blend&&!c.dynamic&&m.metal<.5f&&!m.indoor&&!m.canopy&&m.emissive.x+m.emissive.y+m.emissive.z<=0)?e.snow:0;c.cleared=m.cleared;
+    c.snow=(!c.basic&&!c.blend&&!c.dynamic&&m.metal<.5f&&!m.indoor&&!m.canopy&&m.emissive.x+m.emissive.y+m.emissive.z<=0)?e.snow:0;c.cleared=m.cleared;c.snowpile=m.snowpile;
     c.weather=!m.organic&&!m.canopy&&!m.indoor&&!c.basic&&!c.blend&&!c.dynamic&&m.emissive.x+m.emissive.y+m.emissive.z<=0&&!g_noweather;
     c.y0=y0;c.y1=y1;c.tileDirty=dirty.data();c.tilesW=tilesW;c.counters=counters;
     bool cullBack=!(m.flags&M_DOUBLE);

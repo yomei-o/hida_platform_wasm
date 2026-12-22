@@ -55,6 +55,13 @@ for(const [name,file,size] of [['summer','kloofendal_48d_partly_cloudy_puresky_4
   write(name,px)
   console.log(name,w,h,'->',W,H,'upper mean',m.toFixed(3))
 }
+function vnoise(x,y){
+  const h=(i,j)=>{const t=Math.sin(i*127.1+j*311.7)*43758.5453;return t-Math.floor(t)}
+  const i=Math.floor(x),j=Math.floor(y);let fx=x-i,fy=y-j;fx=fx*fx*(3-2*fx);fy=fy*fy*(3-2*fy)
+  const a=h(i,j),b=h(i+1,j),c=h(i,j+1),d=h(i+1,j+1)
+  return a+(b-a)*fx+(c-a)*fy+(a-b-c+d)*fx*fy
+}
+const fbm=(x,y)=>{let s=0,a=.5,f=1;for(let o=0;o<4;o++){s+=a*vnoise(x*f,y*f);a*=.5;f*=2.1}return s/.94}
 {
   W=1024;H=512
   const px=new Float32Array(W*H*3)
@@ -65,8 +72,18 @@ for(const [name,file,size] of [['summer','kloofendal_48d_partly_cloudy_puresky_4
       const u=x/W
       // Soft cloud banks: a little brightness variation along the horizon.
       const bank=1+.06*Math.sin(u*Math.PI*6+1.3)+.04*Math.sin(u*Math.PI*14)
+      // Layered snow cloud: the deck's base seen in perspective, broad soft billows that
+      // flatten and crowd toward the horizon, darker undersides, thinner brighter gaps.
+      let deck=1
+      if(elev>0){
+        const t=1/Math.max(.06,Math.sin(elev))                 // distance across the cloud base
+        const cx=Math.cos(u*2*Math.PI)*t,cz=Math.sin(u*2*Math.PI)*t
+        const f=fbm(cx*1.3,cz*1.3)*.6+fbm(cx*4.1+7,cz*4.1)*.4
+        const fade=Math.min(1,Math.sin(elev)/.08)
+        deck=1+(f-.5)*.55*fade
+      }
       let L
-      if(elev>=0)L=Lz*(1+2*Math.sin(elev))/3*bank
+      if(elev>=0)L=Lz*(1+2*Math.sin(elev))/3*bank*deck
       else L=Lz*.34
       const i=(y*W+x)*3
       px[i]=L*.93;px[i+1]=L*.96;px[i+2]=L*1.03

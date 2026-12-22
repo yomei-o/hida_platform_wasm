@@ -305,15 +305,40 @@ function lineside(g:T.Group){
 // Winter: ploughed and shovelled snow heaped along the platforms' back edges, beside the
 // tracks and on the bank, in lumpy ridges of rounded heaps.
 function snowBanks(g:T.Group){
-  const r=random(1717),heap=new T.SphereGeometry(1,16,10),out:T.BufferGeometry[]=[]
-  const row=(v:number,u0:number,u1:number,y:number,w:number,h:number)=>{
-    for(let u=u0;u<u1;u+=.9+r()*.9)out.push(at(heap,v+(r()-.5)*w*.3,y,u,w*(.7+r()*.5),h*(.6+r()*.7),.9+r()*.9,r()*3))
+  // Continuous ploughed banks: a ridge swept along the line, its height and width wandering,
+  // shovel cuts where it drops away, lumps of thrown snow; grey and gritty at the foot.
+  const r=random(1717),geos:T.BufferGeometry[]=[]
+  const vn=(x:number,s:number)=>{const i=Math.floor(x),f=x-i,h=(k:number)=>{const t=Math.sin((k+s)*127.1)*43758.5453;return t-Math.floor(t)},a=h(i),b=h(i+1),t=f*f*(3-2*f);return a+(b-a)*t}
+  const bank=(v:number,u0:number,u1:number,y:number,w:number,h:number,seed:number)=>{
+    const NU=Math.max(2,Math.round((u1-u0)/.35)),NA=9
+    const pos:number[]=[],col:number[]=[],idx:number[]=[]
+    for(let i=0;i<=NU;i++){
+      const u=u0+(u1-u0)*i/NU
+      // height: long swells, lumps, shovel cuts (short dips nearly to the ground)
+      let hh=h*(.55+.45*vn(u*.12,seed)+.25*(vn(u*.9,seed+3)-.5))
+      const cut=vn(u*.25,seed+9);if(cut>.82)hh*=Math.max(.08,1-(cut-.82)*9)
+      const ww=w*(.75+.5*vn(u*.2,seed+5)),off=(vn(u*.15,seed+7)-.5)*w*.4
+      for(let j=0;j<=NA;j++){
+        const t=j/NA*Math.PI,x=-Math.cos(t),z=Math.sin(t)
+        const bump=1+.12*(vn(u*3+j*1.7,seed+11)-.5)
+        pos.push(v+off+x*ww,y+Math.pow(z,.8)*hh*bump-.02,u)
+        // the foot is grey with grit and slush, the crest clean
+        const c=.62+.36*Math.min(1,z*1.6)
+        col.push(c*.97,c*.98,c)
+      }
+    }
+    for(let i=0;i<NU;i++)for(let j=0;j<NA;j++){const a=i*(NA+1)+j,b=a+NA+1;idx.push(a,b,a+1,a+1,b,b+1)}
+    const geo=new T.BufferGeometry()
+    geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('color',new T.Float32BufferAttribute(col,3))
+    geo.setIndex(idx);geo.computeVertexNormals();geos.push(geo)
   }
-  row(P1.v0+.45,P1.u0+2,P1.u1-2,PLAT,.55,.45)          // platform 1, against the fence
-  row((ISL.v0+ISL.v1)/2,ISL.u0+3,-2,PLAT,.5,.35)        // the island, down the middle
-  row(T3+2.3,-160,90,0,.8,.5)                           // beyond track 3
-  row(P1.v0-.8,-100,P1.u0,0,.9,.6)                      // along the path by the yard
-  bunch(g,mat(0xeef1f4,{rough:.95}),out)
+  bank(P1.v0+.5,P1.u0+2,P1.u1-2,PLAT,.5,.5,1)          // platform 1, against the fence
+  bank((ISL.v0+ISL.v1)/2,ISL.u0+3,-2,PLAT,.45,.4,2)     // the island, down the middle
+  bank(T3+2.4,-160,90,0,.75,.6,3)                       // beyond track 3
+  bank(P1.v0-.8,-100,P1.u0,0,.85,.7,4)                  // along the path by the yard
+  void r
+  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.95});m.userData.snowpile=true
+  bunch(g,m,geos)
 }
 
 // The left foreground of the photo from the footbridge: a white two-storey building with its

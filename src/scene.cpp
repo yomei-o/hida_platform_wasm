@@ -178,6 +178,7 @@ int addMaterial(Scene& s,const float f[10],const int maps[3],uint32_t flags,cons
   m.indoor=jsonTrue(info,"indoor");
   m.canopy=jsonTrue(info,"canopy");
   m.cleared=jsonTrue(info,"cleared");
+  m.snowpile=jsonTrue(info,"snowpile");
   s.materials.push_back(m);
   return (int)s.materials.size()-1;
 }
@@ -337,7 +338,7 @@ static void setupEra(Era& e) {
     // Winter, overcast after a snowfall: soft light from a white sky, a faint sun, the far
     // ridges grey in the snow haze, a cold blue-grey grade.
     e.sun=normalize({-.748f,.407f,.524f});e.sunPower={1.4f,1.4f,1.45f};
-    e.fog={.7f,.73f,.78f};e.fogDensity=.0005f;e.exposure=.86f;e.grade=0;e.skyGain=1.5f;
+    e.fog={.72f,.75f,.8f};e.fogDensity=.00085f;e.exposure=.86f;e.grade=0;e.skyGain=1.5f;   // the ridges fade into the snow cloud
     e.groundAlbedo=.7f;e.indoor={.42f,.4f,.36f};e.lampsOn=true;
     e.glow={.06f,.065f,.075f};e.hazeDist=2500;e.bloom=.06f;e.sat=.85f;e.contrast=1.0f;
     e.shadowTint={.95f,.98f,1.05f};e.lightTint={.98f,1.f,1.03f};

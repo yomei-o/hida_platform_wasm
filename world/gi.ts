@@ -52,7 +52,7 @@ export function applyGI(root:T.Object3D,gi:GI,scale:number){
     const prev=m.onBeforeCompile,pk=m.customProgramCacheKey()
     const ud=m.userData,weather=!(ud.organic||ud.canopy||ud.indoor||ud.lamp)&&!m.transparent&&m.emissive.r+m.emissive.g+m.emissive.b<=0
     // winter snow on what faces up (src/render.cpp): not on lamps, glass, metal, the photo ground
-    const snowable=snowOn.value>0&&!(ud.canopy||ud.indoor||ud.lamp)&&!m.transparent&&m.emissive.r+m.emissive.g+m.emissive.b<=0&&(m.metalness??0)<.5,cleared=!!ud.cleared
+    const snowable=snowOn.value>0&&!(ud.canopy||ud.indoor||ud.lamp)&&!m.transparent&&m.emissive.r+m.emissive.g+m.emissive.b<=0&&(m.metalness??0)<.5,cleared=!!ud.cleared,snowpile=!!ud.snowpile
     m.onBeforeCompile=(s,r)=>{
       prev?.call(m,s,r)
       Object.assign(s.uniforms,uniforms)
@@ -68,10 +68,12 @@ export function applyGI(root:T.Object3D,gi:GI,scale:number){
         uniform highp sampler3D giTex0,giTex1,giTex2,giTex3,giTex4,giTex5;
         uniform vec3 giOrigin,giPitch,giCount;uniform vec4 giAxes;uniform float giScale;
         uniform float snowAmt;
+        float snowK=0.;vec3 snowNw=vec3(0.,1.,0.);
         ${weather||snowable?`
         float wvh(ivec2 p){uint h=uint(p.x)*1597334677u^uint(p.y)*3812015801u;h^=h>>16;h*=2246822519u;h^=h>>13;return float(h&65535u)/65535.;}
         float wvn(vec2 x){vec2 i=floor(x),f=x-i;f=f*f*(3.-2.*f);ivec2 k=ivec2(i);
-          float a=wvh(k),b=wvh(k+ivec2(1,0)),c=wvh(k+ivec2(0,1)),d=wvh(k+ivec2(1,1));return a+(b-a)*f.x+(c-a)*f.y+(a-b-c+d)*f.x*f.y;}`:''}`)
+          float a=wvh(k),b=wvh(k+ivec2(1,0)),c=wvh(k+ivec2(0,1)),d=wvh(k+ivec2(1,1));return a+(b-a)*f.x+(c-a)*f.y+(a-b-c+d)*f.x*f.y;}
+        float sH(vec2 q){return .3*wvn(q*.35)+.07*wvn(q*1.7+vec2(5,0))+.012*wvn(vec2(q.x*1.3,q.y*5.));}`:''}`)
       .replace('#include <map_fragment>',weather?`#include <map_fragment>
         { // age: grime blotches and rain streaks (src/render.cpp weatherK)
           vec3 n=normalize(cross(dFdx(vGiWorld),dFdy(vGiWorld)));
@@ -83,7 +85,13 @@ export function applyGI(root:T.Object3D,gi:GI,scale:number){
           float t=min(1.,(1.-k)*2.2);
           diffuseColor.rgb*=k*vec3(1.,1.-.07*t,1.-.18*t);
         }`:'#include <map_fragment>')
-      .replace('#include <color_fragment>',snowable?`#include <color_fragment>
+      .replace('#include <color_fragment>',snowable?(snowpile?`#include <color_fragment>
+        { // a heap of snow (src/render.cpp): grain and blue hollows on its own light
+          vec3 q=vGiWorld;
+          float hollow=1.-smoothstep(.3,.65,wvn(vec2(q.x*.9,q.z*.9+q.y)));
+          float k=(.88+.12*wvn(vec2(q.x*9.,q.z*9.+q.y*9.)))*(1.-.15*hollow);
+          diffuseColor.rgb*=k*vec3(1.-.1*hollow,1.-.04*hollow,1.+.08*hollow);
+        }`:`#include <color_fragment>
         { // snow (src/render.cpp): drifts on what faces up; walked ground only in patches with wet slush
           vec3 n=normalize(cross(dFdx(vGiWorld),dFdy(vGiWorld)));
           float up=smoothstep(.4,.8,n.y);
@@ -91,9 +99,20 @@ export function applyGI(root:T.Object3D,gi:GI,scale:number){
           float p=wvn(q*.7)*.6+wvn(q*2.9+vec2(7))*.4;
           ${cleared?'float cov=smoothstep(.58,.8,p)*.85;diffuseColor.rgb*=1.-.3*snowAmt*up*smoothstep(.45,.75,1.-p);':'float cov=smoothstep(.02,.26,p);'}
           float k=snowAmt*up*cov;
+          // relief: drifts, lumps, ripples; the lighting below uses its normal (snowNw)
+          float wk=${cleared?'.5':'1.'},e=.05;
+          float h0=sH(q)*wk,hx=(sH(q+vec2(e,0))*wk-h0)/e,hz=(sH(q+vec2(0,e))*wk-h0)/e;
+          snowNw=normalize(vec3(n.x-hx*n.y,n.y,n.z-hz*n.y));snowK=k;
+          float hollow=1.-smoothstep(.3,.65,wvn(q*.35));
           float fine=wvn(q*9.);
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(${cleared?'.62':'.9'})*(.9+.1*fine)*vec3(.98,.99,1.02),k);
-        }`:'#include <color_fragment>')
+          float al=${cleared?'.62':'.9'}*(.88+.12*fine)*(1.-.25*hollow);
+          if(length(vViewPosition)*.00055<.03&&wvh(ivec2(floor(q*40.)))>.996)al*=1.9;
+          if(${cleared?'true':'vGiWorld.y<1.3'}){vec2 f=q*2.5;ivec2 ic=ivec2(floor(f));if(wvh(ic+ivec2(91,0))<.3){vec2 d=(f-floor(f)-.5)/vec2(.14,.32);if(dot(d,d)<1.)al*=${cleared?'.72':'.85'};}}
+          if(vGiWorld.y<.6){float d=wvn(q*.5+vec2(3,0))*wvn(q*2.1+vec2(0,5));al*=1.-.4*smoothstep(.18,.45,d);}
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(al)*vec3(.98-.12*hollow,.99-.05*hollow,1.02+.1*hollow),k);
+        }`):'#include <color_fragment>')
+      .replace('#include <normal_fragment_maps>',snowable&&!snowpile?`#include <normal_fragment_maps>
+        if(snowK>0.)normal=normalize(mix(normal,normalize((viewMatrix*vec4(snowNw,0.)).xyz),snowK));`:'#include <normal_fragment_maps>')
       .replace('#include <lights_fragment_maps>',`#include <lights_fragment_maps>
         {
           vec3 nw=normalize(inverseTransformDirection(geometryNormal,viewMatrix));
@@ -119,7 +138,7 @@ export function applyGI(root:T.Object3D,gi:GI,scale:number){
           }
         }`)
     }
-    m.customProgramCacheKey=()=>'gi'+(weather?'w':'')+(snowable?(cleared?'sc':'s'):'')+pk
+    m.customProgramCacheKey=()=>'gi'+(weather?'w':'')+(snowable?(snowpile?'sp':cleared?'sc':'s'):'')+pk
     m.needsUpdate=true
   })
   return done.size

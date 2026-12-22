@@ -183,6 +183,16 @@ export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:
           sl.rotateY(-(rect.a+(long?0:Math.PI/2)));sl.translate(rect.cx,0,rect.cz)
           sl.deleteAttribute('uv');sl.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(sl.attributes.position.count*2),2))
           snow.push(paint(sl,0xeef2f6,0))
+          // the cornice: snow rolled over the eave, rounded, sagging between the rafters' ends,
+          // thicker and thinner along its length
+          if(Math.hypot(rect.cx,rect.cz)<220){const cn=new T.CylinderGeometry(1,1,2*L+.3,7,Math.max(4,Math.round(L*1.2)));cn.rotateZ(Math.PI/2)
+           const pp=cn.attributes.position,ph=Math.sin(rect.cx*3.7+sd)*10
+           for(let i=0;i<pp.count;i++){const x=pp.getX(i),t=(x+L)/(2*L),rr=th*(.42+.18*Math.sin(x*1.3+ph)+.1*Math.sin(x*4.1+ph*2))
+             pp.setXYZ(i,x,pp.getY(i)*rr*.8-.12*Math.sin(Math.PI*Math.min(1,Math.max(0,t)))*(.5+.5*Math.sin(ph+x)),pp.getZ(i)*rr)}
+           cn.computeVertexNormals()
+           cn.translate(0,top+th*.25,sd*(S+.06));cn.rotateY(-(rect.a+(long?0:Math.PI/2)));cn.translate(rect.cx,0,rect.cz)
+           cn.deleteAttribute('uv');cn.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(cn.attributes.position.count*2),2))
+           snow.push(paint(cn,0xf0f3f6,0))}
           if(Math.hypot(rect.cx,rect.cz)<110)for(let x=-L+.2;x<L-.2;x+=.3+Math.abs(Math.sin(x*91.7+rect.cx))*.4){
             const len=.08+Math.abs(Math.sin(x*37.3+rect.cz))**3*.7,ic=new T.CylinderGeometry(.035,.004,len,4)
             ic.translate(x,top-len/2-.02,sd*(S+.05));ic.rotateY(-(rect.a+(long?0:Math.PI/2)));ic.translate(rect.cx,0,rect.cz)
@@ -255,7 +265,8 @@ export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:
   const flatM=new T.MeshStandardMaterial({vertexColors:true,roughness:.9})
   const timberM=new T.MeshStandardMaterial({vertexColors:true,map:timberTexture(),roughness:.85})
   const detM=new T.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:.2})
-  const snowM=new T.MeshStandardMaterial({vertexColors:true,roughness:.95}),iceM=new T.MeshStandardMaterial({vertexColors:true,roughness:.15,metalness:.1})
+  const snowM=new T.MeshStandardMaterial({vertexColors:true,roughness:.95});snowM.userData.snowpile=true
+  const iceM=new T.MeshStandardMaterial({vertexColors:true,roughness:.15,metalness:.1})
   for(const [list,m] of [[walls,wallM],[timber,timberM],[roofs,roofM],[flat,flatM],[details,detM],[snow,snowM],[ice,iceM]] as [T.BufferGeometry[],T.Material][]){
     // Merge in chunks so frustum culling still helps.
     for(let i=0;i<list.length;i+=400){
