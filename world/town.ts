@@ -139,8 +139,12 @@ export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:
     }
     // Old wooden town houses with timber fronts, or plain modern walls.
     const isTimber=pitched&&r()<.45
-    if(isTimber)timber.push(paint(wg,0xf0ece2,.08))
-    else walls.push(paint(wg,WALLS[Math.floor(r()*WALLS.length)],.12))
+    // Age per building (by position, so the r() sequence is untouched): most are decades old,
+    // their plaster and paint gone grey-brown to a different degree.
+    const age=Math.abs(Math.sin(cx*3.17+cz*5.71)*24634.6)%1
+    const aged=(hex:number,k:number)=>{const c=new T.Color(hex).lerp(new T.Color(0x8f8676),k);return c.getHex()}
+    if(isTimber)timber.push(paint(wg,aged(0xd9d2c3,.2+.45*age),.08))
+    else walls.push(paint(wg,aged(WALLS[Math.floor(r()*WALLS.length)],.15+.4*age),.12))
     count++
     if(pitched){
       // Gable along the long side (sometimes hipped), 0.5 m eaves.
@@ -194,7 +198,8 @@ export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:
         // Timber town houses: posts, beams, the lattice front (koshi) and a first-floor
         // railing as real relief (the texture alone read as paint).
         if(isTimber){
-          const wood=0x3b2a1f,wl=L-.5,base=y0-.3,wallH=top-base
+          // weathered wood: dark brown to silvered grey-brown, per house
+          const wood=new T.Color(0x3b2a1f).lerp(new T.Color(0x5c544a),hs(15)).getHex(),wl=L-.5,base=y0-.3,wallH=top-base
           const n=Math.max(2,Math.round(2*wl/1.8))
           for(const sd of [-1,1]){
             for(let i=0;i<=n;i++)put(new T.BoxGeometry(.13,wallH,.08),-wl+2*wl*i/n,base+wallH/2,sd*(wallZ+.04),wood)
@@ -224,7 +229,7 @@ export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:
   }
   const group=new T.Group()
   const wallM=new T.MeshStandardMaterial({vertexColors:true,map:facadeTexture(),roughness:.85})
-  const roofM=new T.MeshStandardMaterial({vertexColors:true,map:roofTexture(),roughness:.6,metalness:.15})
+  const roofM=new T.MeshStandardMaterial({vertexColors:true,map:roofTexture(),roughness:.78,metalness:.1})
   const flatM=new T.MeshStandardMaterial({vertexColors:true,roughness:.9})
   const timberM=new T.MeshStandardMaterial({vertexColors:true,map:timberTexture(),roughness:.85})
   const detM=new T.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:.2})

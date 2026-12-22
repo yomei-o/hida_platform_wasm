@@ -1,7 +1,7 @@
 // The station in the track frame (local x = v across, local z = u along).
 // Positions from GSI / OSM (see frame.ts); looks from photos of the station.
 import * as T from 'three'
-import { recordFlipped, box, span, gable, mat, concrete, weeds, canvasMat, siding, plaster, checker, random, walkedAsphalt, paintedSteel, FONT, type Season } from '../scene/kit'
+import { recordFlipped, paintPatina, box, span, gable, mat, concrete, weeds, canvasMat, siding, plaster, checker, random, walkedAsphalt, paintedSteel, FONT, type Season } from '../scene/kit'
 import { buildBuilding } from '../scene/building'
 import { buildTrain } from '../scene/train'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -26,7 +26,7 @@ function track(g:T.Group,v:number,u0:number,u1:number){
   }
   // Sleepers every 0.6 m, their tops just showing through the ballast.
   const n=Math.floor(L/.6)
-  const sl=new T.InstancedMesh(new T.BoxGeometry(2.0,.12,.24),concrete('#665d55',false),n)
+  const sl=new T.InstancedMesh(new T.BoxGeometry(2.0,.12,.24),concrete('#504842',false),n)
   const m=new T.Matrix4()
   for(let i=0;i<n;i++){m.makeTranslation(v,-.04,u0+.3+i*.6);sl.setMatrixAt(i,m)}
   sl.receiveShadow=true
@@ -40,11 +40,19 @@ function platform(g:T.Group,v0:number,v1:number,u0:number,u1:number,edges:number
   const lip=.1
   const a=edges.includes(v0)?v0-lip:v0,b=edges.includes(v1)?v1+lip:v1
   box(g,top,(a+b)/2,PLAT-.05,(u0+u1)/2,b-a,.1,u1-u0,{tile:5.5,step:1.6})   // large tile: the repairs must not repeat visibly
-  const white=mat(0xc4c0b6,{rough:.9}),yellow=mat(0xb39a45,{rough:.85})   // worn paint and dull tiles, as the photo
+  const white=mat(0xc4c0b6,{rough:.9})
+  // the tactile strip, decades old: faded, grimy, tiles worn pale or missing in places
+  const yellow=canvasMat(64,256,(c,w,h)=>{
+    c.fillStyle='#b09848';c.fillRect(0,0,w,h)
+    const r=random(77)
+    for(let y=0;y<h;y+=16){c.fillStyle='rgba(40,35,25,.35)';c.fillRect(0,y,w,1)}
+    for(let i=0;i<40;i++){c.fillStyle=r()<.6?`rgba(60,50,35,${.15+r()*.25})`:`rgba(220,210,180,${.15+r()*.2})`;c.fillRect(r()*w,r()*h,4+r()*20,3+r()*14)}
+    paintPatina(c,w,h,{stains:1.5,gum:.8,seed:81})
+  },{repeat:true,rough:.85})
   for(const e of edges){
     const s=e===v0?1:-1,ex=e===v0?a:b
     box(g,white,ex+s*.12,PLAT+.004,(u0+u1)/2,.24,.01,u1-u0,{step:4})
-    box(g,yellow,ex+s*.85,PLAT+.007,(u0+u1)/2,.22,.012,u1-u0,{step:4})
+    box(g,yellow,ex+s*.85,PLAT+.007,(u0+u1)/2,.22,.012,u1-u0,{step:4,tile:1.2})
   }
 }
 
@@ -80,7 +88,7 @@ function stairs(g:T.Group,v:number,uTop:number,uBot:number,yTop:number,yBot:numb
 // The footbridge between platform 1 and the island, roofed and glazed.
 function stationBridge(g:T.Group){
   const wall=siding('#ded8c6',14),frame=paintedSteel('#4a4f52')
-  const glass=mat(0x9fb3be,{opacity:.3,rough:.05,metal:.2})
+  const glass=mat(0x8c948e,{opacity:.45,rough:.2,metal:.1})   // dusty, rain-marked
   const roof=siding('#5f6b66',10,{roof:true}),floorM=checker('#5b4636','#cdbf9f')
   const v0=P1.v0+.6,v1=ISL.v1-1.2,u0=FB_U-1.4,u1=FB_U+1.4
   span(g,frame,v0,DECK-.5,u0,v1,DECK-.12,u1)
@@ -446,7 +454,7 @@ export function buildStation(season:Season,withTrain=true,ground?:{height:(x:num
   platform(g,ISL.v0,ISL.v1,ISL.u0,ISL.u1,[ISL.v0,ISL.v1])
   // Platform 1's north-west end: a short flight of steps down to the path,
   // with handrails (bottom right in the photo from the footbridge).
-  const stepM=concrete('#9c9993',false),rail=mat(0xd9dcdc,{rough:.4,metal:.5})
+  const stepM=concrete('#9c9993',false),rail=paintedSteel('#c2c0b6')   // white paint gone chalky, rust at the joints
   for(let i=0;i<6;i++)box(g,stepM,P1.v0+1.0,PLAT-.09-i*.18,P1.u0-.15-i*.3,1.4,.18,.3)
   for(const v of [P1.v0+.25,P1.v0+1.75])box(g,rail,v,PLAT+.45,P1.u0-.9,.05,.05,1.9,{rx:-.5})
   for(const u of [P1.u0+.2,P1.u0+6])box(g,rail,(P1.v0+P1.v1)/2,PLAT+1.0,u,P1.v1-P1.v0-.3,.05,.05)
@@ -469,7 +477,7 @@ export function buildStation(season:Season,withTrain=true,ground?:{height:(x:num
     for(const s of [-1,1])box(g,post,v,PLAT+1.1,u+s*.95,.08,2.2,.08)
   }
   // Fence along the back of platform 1 beyond the building, and along the bank.
-  const fm=paintedSteel('#6f7a7c')
+  const fm=paintedSteel('#767a70')
   for(const [a,b] of [[P1.u0,BLD.u0-10],[21,P1.u1]]){
     box(g,fm,P1.v0-.05,PLAT+1.1,(a+b)/2,.05,.05,b-a);for(let u=a;u<=b;u+=2)box(g,fm,P1.v0-.05,PLAT+.55,u,.05,1.1,.05)
   }

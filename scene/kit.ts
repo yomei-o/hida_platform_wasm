@@ -121,8 +121,9 @@ export function walkedAsphalt(tone='#77736d'){
     c.globalCompositeOperation='multiply';c.fillStyle=tone;c.fillRect(0,0,w,h);c.globalCompositeOperation='source-over'
     // Two rectangular repairs in fresher, darker asphalt.
     const r=random(5)
-    for(let i=0;i<2;i++){c.fillStyle=`rgba(25,25,25,${.25+r()*.15})`;c.fillRect(r()*w*.7,r()*h*.7,40+r()*120,30+r()*80)}
-    paintPatina(c,w,h,{stains:1,cracks:1.2,gum:1,seed:31})
+    // Decades of repairs: patches of fresher and of older asphalt, sealed crack lines.
+    for(let i=0;i<5;i++){c.fillStyle=`rgba(${r()<.5?'25,25,25':'120,112,100'},${.18+r()*.15})`;c.fillRect(r()*w*.8,r()*h*.8,30+r()*140,20+r()*90)}
+    paintPatina(c,w,h,{stains:1.6,cracks:2.2,gum:1,moss:.3,seed:31})
   },{repeat:true,rough:.85}))
 }
 // Painted steel: faded paint, rust at the edges and bolts.
@@ -130,8 +131,8 @@ export function paintedSteel(tone='#6d7678'){
   return cached('ps'+tone,()=>canvasMat(128,128,(c,w,h)=>{
     c.fillStyle=tone;c.fillRect(0,0,w,h)
     speckle(c,w,h,600,.06,13)
-    paintPatina(c,w,h,{stains:.5,rust:.6,streaks:.3,seed:17})
-  },{repeat:true,rough:.5,metal:.45}))
+    paintPatina(c,w,h,{stains:.8,rust:1.4,streaks:.6,seed:17})
+  },{repeat:true,rough:.72,metal:.25}))   // old matte paint, not a mirror
 }
 
 // ---- surface patterns drawn on canvases (cached by their arguments)
@@ -153,7 +154,7 @@ export function plaster(tone='#ece6d6',o:{indoor?:boolean}={}){
     const r=random(11)
     for(let i=0;i<14;i++){c.fillStyle=`rgba(90,80,60,${.02+r()*.03})`;c.beginPath();c.ellipse(r()*w,r()*h,8+r()*30,6+r()*20,r()*3,0,7);c.fill()}
     speckle(c,w,h,1500,.06,3)
-    if(!o.indoor)paintPatina(c,w,h,{streaks:.6,stains:.5,seed:41})
+    if(!o.indoor)paintPatina(c,w,h,{streaks:1.1,stains:1.1,cracks:.5,seed:41})
   },{repeat:true,rough:.92,indoor:o.indoor}))
 }
 // Namako-kabe: black tiles set on the diagonal with raised white joints.
@@ -182,7 +183,11 @@ export function siding(tone:string,ribs=8,o:{roof?:boolean}={}){
     const r=random(tone.length*7+ribs)
     for(let i=0;i<10;i++){c.fillStyle=`rgba(${o.roof?110:90},${o.roof?60:70},40,${.03+r()*.05})`;c.fillRect(r()*w,r()*h,2+r()*6,10+r()*40)}
     speckle(c,w,h,600,.05,9)
-  },{repeat:true,rough:.55,metal:.25}))
+    // Decades on: chalky fading, a patched sheet in another shade, rust runs from the laps.
+    c.fillStyle=`rgba(255,250,240,${.05+r()*.05})`;c.fillRect(0,0,w,h)
+    {const px=Math.floor(r()*4)*w/4;c.fillStyle=`rgba(${r()<.5?'40,30,25':'150,140,125'},${.12+r()*.1})`;c.fillRect(px,r()*h*.5,w/4,h*.5)}
+    paintPatina(c,w,h,{rust:1.2,streaks:.6,stains:.7,seed:tone.length*5+ribs})
+  },{repeat:true,rough:.74,metal:.2}))   // chalky old sheet
 }
 // Clapboard / vertical boards for old wooden houses.
 export function boards(tone='#5a4230',vertical=true){
@@ -261,7 +266,9 @@ export function concrete(tone='#bdbab3',joint=true){
       }
       if(joint){c.fillStyle='rgba(0,0,0,.18)';c.fillRect(0,0,w,2);c.fillRect(0,0,2,h)}
       // Weather: damp patches, hairline cracks, streaks from the top, a little moss at the foot.
-      paintPatina(c,w,h,{stains:.8,cracks:.6,streaks:.5,moss:.5,seed:tone.length*13+(joint?1:0)})
+      paintPatina(c,w,h,{stains:1.2,cracks:1,streaks:.8,moss:.9,seed:tone.length*13+(joint?1:0)})
+      // chipped edges and spalls: small pale and dark flecks
+      for(let i=0;i<60;i++){c.fillStyle=r()<.5?`rgba(225,220,210,${.25+r()*.3})`:`rgba(40,36,32,${.25+r()*.3})`;c.fillRect(r()*w,r()*h,1+r()*4,1+r()*3)}
     },{repeat:true,rough:.85})
     concretes.set(key,m)
   }
