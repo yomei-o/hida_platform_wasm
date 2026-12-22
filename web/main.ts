@@ -157,8 +157,12 @@ function run(M:any){
   }
   setQuality(quality)
   $('quality').addEventListener('click',e=>{e.stopPropagation();setQuality(!quality)})
-  window.addEventListener('keydown',e=>{if(e.code in KEYS)held.add(e.code)})
+  // Only movement keys count as moving (Shift alone, e.g. for Cmd+Shift+4
+  // screenshots, must not drop the resolution).
+  const MOVE=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyQ','KeyE'])
+  window.addEventListener('keydown',e=>{if(MOVE.has(e.code)&&!e.metaKey&&!e.ctrlKey&&!e.altKey)held.add(e.code)})
   window.addEventListener('keyup',e=>held.delete(e.code))
+  window.addEventListener('blur',()=>held.clear())
   window.addEventListener('mousemove',()=>{if(document.pointerLockElement===view)lastInput=performance.now()})
   window.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')lastInput=performance.now()})
   let showInfo=params.get('perf')==='1'
