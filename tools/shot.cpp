@@ -1,5 +1,6 @@
 // Native check of the renderer: load a baked scene and write a PNG view.
 //   shot <scene.bin> <docs dir> <out.png> [era] [x y z yaw pitch] [w h] [trainDz]
+//   shot <scene.bin> <docs dir> <out.png> <era> <w> <h>   (start view at w×h)
 // era: day | dusk | snow.  docs dir holds sky_*.bin. y is the eye height.
 #include "hida.h"
 #include <chrono>
@@ -59,6 +60,7 @@ int main(int argc,char** argv) {
   cam.pos={scene.spawn[0],scene.view[2],scene.spawn[1]};cam.yaw=scene.spawn[2];cam.pitch=scene.spawn[3];
   if(argc>9){cam.pos={(float)atof(argv[5]),(float)atof(argv[6]),(float)atof(argv[7])};cam.yaw=(float)atof(argv[8]);cam.pitch=(float)atof(argv[9]);}
   int W=argc>11?atoi(argv[10]):960,H=argc>11?atoi(argv[11]):540;
+  if(argc==7){W=atoi(argv[5]);H=atoi(argv[6]);}   // shot scene docs out era W H
   float dz=argc>12?(float)atof(argv[12]):0;
   int ei=0;
   for(size_t i=0;i<scene.eras.size();i++)if(scene.eras[i].name==era)ei=(int)i;
