@@ -124,6 +124,9 @@ export function walkedAsphalt(tone='#77736d'){
     // Decades of repairs: patches of fresher and of older asphalt, sealed crack lines.
     for(let i=0;i<5;i++){c.fillStyle=`rgba(${r()<.5?'25,25,25':'120,112,100'},${.18+r()*.15})`;c.fillRect(r()*w*.8,r()*h*.8,30+r()*140,20+r()*90)}
     paintPatina(c,w,h,{stains:1.6,cracks:2.2,gum:1,moss:.3,seed:31})
+    // oil and water marks (dark), a lighter worn path where people walk
+    for(let i=0;i<7;i++){const x=r()*w,y=r()*h,rr=20+r()*60,gg=c.createRadialGradient(x,y,0,x,y,rr);gg.addColorStop(0,`rgba(15,14,12,${.25+r()*.25})`);gg.addColorStop(1,'rgba(15,14,12,0)');c.fillStyle=gg;c.fillRect(x-rr,y-rr,2*rr,2*rr)}
+    {const gw=c.createLinearGradient(w*.3,0,w*.7,0);gw.addColorStop(0,'rgba(230,225,215,0)');gw.addColorStop(.5,'rgba(230,225,215,.12)');gw.addColorStop(1,'rgba(230,225,215,0)');c.fillStyle=gw;c.fillRect(0,0,w,h)}
   },{repeat:true,rough:.85}))
 }
 // Painted steel: faded paint, rust at the edges and bolts.
@@ -149,7 +152,7 @@ function speckle(c:CanvasRenderingContext2D,w:number,h:number,n:number,a:number,
 }
 // Plaster / stucco in a given tone, with soft blotches.
 export function plaster(tone='#ece6d6',o:{indoor?:boolean}={}){
-  return cached('pl'+tone+o.indoor,()=>canvasMat(128,128,(c,w,h)=>{
+  return cached('pl'+tone+o.indoor,()=>canvasMat(256,256,(c,w,h)=>{
     c.fillStyle=tone;c.fillRect(0,0,w,h)
     const r=random(11)
     for(let i=0;i<14;i++){c.fillStyle=`rgba(90,80,60,${.02+r()*.03})`;c.beginPath();c.ellipse(r()*w,r()*h,8+r()*30,6+r()*20,r()*3,0,7);c.fill()}
@@ -266,7 +269,7 @@ export function concrete(tone='#bdbab3',joint=true){
       }
       if(joint){c.fillStyle='rgba(0,0,0,.18)';c.fillRect(0,0,w,2);c.fillRect(0,0,2,h)}
       // Weather: damp patches, hairline cracks, streaks from the top, a little moss at the foot.
-      paintPatina(c,w,h,{stains:1.2,cracks:1,streaks:.8,moss:.9,seed:tone.length*13+(joint?1:0)})
+      paintPatina(c,w,h,{stains:2,cracks:1.2,streaks:1.3,moss:1.2,seed:tone.length*13+(joint?1:0)})
       // chipped edges and spalls: small pale and dark flecks
       for(let i=0;i<60;i++){c.fillStyle=r()<.5?`rgba(225,220,210,${.25+r()*.3})`:`rgba(40,36,32,${.25+r()*.3})`;c.fillRect(r()*w,r()*h,1+r()*4,1+r()*3)}
     },{repeat:true,rough:.85})

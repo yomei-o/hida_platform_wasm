@@ -17,8 +17,8 @@ type Opening={a:number,b:number,y0:number,y1:number}
 export function wall(g:T.Group,m:T.Material,alongZ:boolean,at:number,a:number,b:number,y0:number,y1:number,t:number,open:Opening[]){
   const piece=(p:number,q:number,ya:number,yb:number)=>{
     if(q-p<.01||yb-ya<.01)return
-    if(alongZ)box(g,m,at,(ya+yb)/2,(p+q)/2,t,yb-ya,q-p,{tile:1.5})
-    else box(g,m,(p+q)/2,(ya+yb)/2,at,q-p,yb-ya,t,{tile:1.5})
+    if(alongZ)box(g,m,at,(ya+yb)/2,(p+q)/2,t,yb-ya,q-p,{tile:3.2})
+    else box(g,m,(p+q)/2,(ya+yb)/2,at,q-p,yb-ya,t,{tile:3.2})   // large: the stains must not repeat visibly
   }
   let p=a
   for(const o of [...open].sort((x,y)=>x.a-y.a)){
@@ -98,7 +98,7 @@ function crossGable(g:T.Group,roofM:T.Material,wallM:T.Material,xBack:number,xFr
 export function buildBuilding(g:T.Group,season:Season){
   const winter=season==='winter'
   const {x0,x1,z0,z1}=BLD
-  const cream=plaster('#ebe3cf'),inner=plaster('#efe9d9',{indoor:true})
+  const cream=plaster('#cfc6b1'),inner=plaster('#efe9d9',{indoor:true})
   const brown=mat(0x4d3526,{rough:.7})
   const frameM=mat(0x5a4636,{rough:.45,metal:.4})
   const glassM=mat(0x22303a,{rough:.06,metal:.5,emissive:0xffdcaa,glow:.55,lamp:true})

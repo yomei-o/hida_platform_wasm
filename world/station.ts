@@ -24,6 +24,13 @@ function track(g:T.Group,v:number,u0:number,u1:number){
     box(g,rust,x,.09,c,.03,.08,L,{step:8})
     box(g,head,x,RAIL-.017,c,.066,.034,L,{step:8})
   }
+  // Rail fasteners (clips and pads) on the sleepers near the station: rusty lumps that break
+  // the clean lines of the rails.
+  {
+    const clip=new T.BoxGeometry(.16,.06,.12),fl:T.BufferGeometry[]=[]
+    for(let uu=Math.max(u0,-110)+.3;uu<Math.min(u1,70);uu+=.6)for(const sx of [-.62,-.45,.45,.62])fl.push(at(clip,v+sx,.03,uu))
+    bunch(g,mat(0x4a3326,{rough:.85,metal:.3}),fl)
+  }
   // Sleepers every 0.6 m, their tops just showing through the ballast.
   const n=Math.floor(L/.6)
   const sl=new T.InstancedMesh(new T.BoxGeometry(2.0,.12,.24),concrete('#504842',false),n)
@@ -70,7 +77,8 @@ function trough(g:T.Group,v:number,u0:number,u1:number){
 
 function canopy(g:T.Group,v0:number,v1:number,u0:number,u1:number,posts:number[],y:number,roof:T.Material){
   const steel=paintedSteel('#6d7678')
-  for(const pv of posts)for(let u=u0+1.5;u<=u1-1.4;u+=6.5)box(g,steel,pv,(PLAT+y)/2,u,.18,y-PLAT,.18)
+  const rustM=mat(0x5a3422,{rough:.9})
+  for(const pv of posts)for(let u=u0+1.5;u<=u1-1.4;u+=6.5){box(g,steel,pv,(PLAT+y)/2,u,.18,y-PLAT,.18);box(g,rustM,pv,PLAT+.18,u,.2,.36,.2);box(g,mat(0x3e3a35,{rough:.9}),pv,PLAT+.03,u,.32,.06,.32)}   // rusted foot on its base plate
   for(let u=u0+1.5;u<=u1-1.4;u+=6.5)box(g,steel,(v0+v1)/2,y-.1,u,v1-v0,.18,.12)
   box(g,roof,(v0+v1)/2,y+.05,(u0+u1)/2,v1-v0,.07,u1-u0,{tile:1.6,step:2,rz:.04})
   box(g,mat(0xdcdad2,{rough:.8}),(v0+v1)/2,y-.02,(u0+u1)/2,v1-v0-.1,.02,u1-u0-.1,{step:2})
@@ -294,10 +302,10 @@ function lineside(g:T.Group){
   // Weeds: low tufts along the ballast shoulders and the bank's foot.
   const wd:T.BufferGeometry[][]=[[],[],[],[]],tuft=new T.IcosahedronGeometry(1,0)
   {const p=tuft.attributes.position,nn=tuft.attributes.normal;for(let i=0;i<p.count;i++){const v=new T.Vector3(p.getX(i),p.getY(i),p.getZ(i)).normalize();nn.setXYZ(i,v.x,v.y,v.z)}}
-  for(let i=0;i<900;i++){
+  for(let i=0;i<1600;i++){
     const u=-200+r()*320,band=r()
-    const v=band<.35?T3+1.6+r()*.6:band<.6?T1-1.9-r()*.3:T3+3.0+r()*.6
-    const s=.08+r()*.18
+    const v=band<.25?T3+1.6+r()*.6:band<.4?T1-1.9-r()*.3:band<.55?T3+3.0+r()*.6:band<.75?[T2,T3][Math.floor(r()*2)]+(r()-.5)*2.6:(T1+T2)/2+(r()<.5?-1:1)*(.8+r()*.3)
+    const inTrack=band>=.55,s=inTrack?.035+r()*.07:.07+r()*.15   // small tufts between the sleepers
     for(let k=0;k<3;k++)wd[Math.floor(r()*4)].push(at(tuft,v+(r()-.5)*.3,s*.4,u+(r()-.5)*.3,s*(1+r()),s*(.6+r()*.8),s*(1+r())))
   }
   // A ragged hedge of leafy clumps on the bank, with gaps; now and then a young tree.
@@ -310,7 +318,7 @@ function lineside(g:T.Group){
   const greens=[0x1a2b14,0x24391a,0x324c22,0x40602a]
   for(let k=0;k<4;k++){
     bunch(g,mat(greens[k],{rough:.95,organic:true}),hedge[k])
-    bunch(g,mat([0x34421f,0x4a5a2a,0x5c6a30,0x6f7a3a][k],{rough:.95,organic:true}),wd[k])
+    bunch(g,mat([0x2c3519,0x3b4722,0x4b5428,0x5e5a32][k],{rough:.95,organic:true}),wd[k])
   }
 }
 
@@ -487,6 +495,16 @@ export function buildStation(season:Season,withTrain=true,ground?:{height:(x:num
   for(let u=-400;u<=400;u+=3)box(g,fm,T3+3.2,.8,u,.05,1.2,.05)
   box(g,fm,T3+3.2,1.35,0,.05,.05,800)
   lineside(g)
+  // Old enamel and tin signs, faded and rust-edged, on the fences.
+  for(const [v,u,ry,txt,bg] of [[P1.v0+.02,-60,Math.PI/2,'危険','#c9c2b0'],[P1.v0+.02,-48,Math.PI/2,'立入禁止','#d0c8b4'],[T3+3.15,-70,-Math.PI/2,'線路内立入禁止','#cfc6ae'],[T3+3.15,-30,-Math.PI/2,'飛騨古川駅','#c7beac']] as [number,number,number,string,string][]){
+    const sg=canvasMat(256,128,(c,w,h)=>{
+      c.fillStyle=bg;c.fillRect(0,0,w,h)
+      c.fillStyle='#8a2a22';c.font=`bold ${txt.length>5?34:52}px ${FONT}`;c.textAlign='center';c.textBaseline='middle';c.fillText(txt,w/2,h/2)
+      c.strokeStyle='rgba(60,40,30,.6)';c.lineWidth=6;c.strokeRect(3,3,w-6,h-6)
+      paintPatina(c,w,h,{rust:2,streaks:1.2,stains:1,seed:txt.length*7})
+    },{rough:.7})
+    const m=new T.Mesh(new T.PlaneGeometry(.9,.45),sg);m.position.set(v,v<P1.v1?PLAT+.85:1.05,u);m.rotation.y=ry;g.add(m)
+  }
   if(ground)leftside(g,ground)
   stationBridge(g)
   publicBridge(g)

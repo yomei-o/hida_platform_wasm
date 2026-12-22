@@ -29,7 +29,7 @@ function ringArea(r:[number,number][]){let s=0;for(let i=0;i<r.length-1;i++)s+=r
 
 const WALLS=[0xefebe2,0xe9e3d6,0xd9d4c8,0xc9c6bf,0xb8bcbd,0x9a968f,0x8a7a68,0xe2d9c6,0xf2f0ea]
 // Sheet and tile in the photo: dark browns and greys, no bright reds.
-const ROOFS=[0x3a3634,0x4a3a32,0x51402f,0x2e3238,0x5a4536,0x3d454a,0x4f4a45,0x553a2e,0x5d6064,0x5e4a3c]
+const ROOFS=[0x3a3634,0x433a34,0x46403a,0x2e3238,0x4a4038,0x3d454a,0x4f4a45,0x47403a,0x55585a,0x4a4540]
 
 // Walls get a facade texture: storeys, windows, a dark base.
 function facadeTexture(){
@@ -51,6 +51,9 @@ function facadeTexture(){
   for(let i=0;i<3000;i++){g.fillStyle=`rgba(0,0,0,${r()*.05})`;g.fillRect(r()*256,r()*256,2,2)}
   // Weather: rain streaks under the eaves, damp and dirt (walls were flat paint).
   paintPatina(g,256,256,{streaks:.8,stains:1,cracks:.3,seed:23})
+  // grime: splash-back above the ground and a dark band under the eaves (rows: top = 5.6 m)
+  {const gb=g.createLinearGradient(0,200,0,256);gb.addColorStop(0,'rgba(60,50,40,0)');gb.addColorStop(1,'rgba(55,45,35,.55)');g.fillStyle=gb;g.fillRect(0,200,256,56)
+   const gt=g.createLinearGradient(0,0,0,40);gt.addColorStop(0,'rgba(40,35,30,.5)');gt.addColorStop(1,'rgba(40,35,30,0)');g.fillStyle=gt;g.fillRect(0,0,256,40)}
   const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8
   return t
 }
@@ -71,6 +74,9 @@ function timberTexture(){
   for(const [x,y] of [[16,30],[80,30],[16,160],[208,30]]){g.fillStyle='#2b2f31';g.fillRect(x,y,40,52);g.fillStyle='#3a2a1e';g.fillRect(x+18,y,3,52);g.fillRect(x,y+24,40,3)}
   g.fillStyle='rgba(40,30,20,.35)';g.fillRect(0,236,256,20)
   paintPatina(g,256,256,{streaks:.8,stains:1,cracks:.3,seed:29})
+  // grime: splash-back above the ground and a dark band under the eaves (rows: top = 5.6 m)
+  {const gb=g.createLinearGradient(0,200,0,256);gb.addColorStop(0,'rgba(60,50,40,0)');gb.addColorStop(1,'rgba(55,45,35,.55)');g.fillStyle=gb;g.fillRect(0,200,256,56)
+   const gt=g.createLinearGradient(0,0,0,40);gt.addColorStop(0,'rgba(40,35,30,.5)');gt.addColorStop(1,'rgba(40,35,30,0)');g.fillStyle=gt;g.fillRect(0,0,256,40)}
   const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8
   return t
 }
@@ -143,7 +149,7 @@ export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:
     // their plaster and paint gone grey-brown to a different degree.
     const age=Math.abs(Math.sin(cx*3.17+cz*5.71)*24634.6)%1
     const aged=(hex:number,k:number)=>{const c=new T.Color(hex).lerp(new T.Color(0x8f8676),k);return c.getHex()}
-    if(isTimber)timber.push(paint(wg,aged(0xd9d2c3,.2+.45*age),.08))
+    if(isTimber)timber.push(paint(wg,aged(0xc4bcab,.25+.4*age),.08))
     else walls.push(paint(wg,aged(WALLS[Math.floor(r()*WALLS.length)],.15+.4*age),.12))
     count++
     if(pitched){
@@ -199,7 +205,7 @@ export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:
         // railing as real relief (the texture alone read as paint).
         if(isTimber){
           // weathered wood: dark brown to silvered grey-brown, per house
-          const wood=new T.Color(0x3b2a1f).lerp(new T.Color(0x5c544a),hs(15)).getHex(),wl=L-.5,base=y0-.3,wallH=top-base
+          const wood=new T.Color(0x2a221c).lerp(new T.Color(0x4a443c),hs(15)).getHex(),wl=L-.5,base=y0-.3,wallH=top-base
           const n=Math.max(2,Math.round(2*wl/1.8))
           for(const sd of [-1,1]){
             for(let i=0;i<=n;i++)put(new T.BoxGeometry(.13,wallH,.08),-wl+2*wl*i/n,base+wallH/2,sd*(wallZ+.04),wood)

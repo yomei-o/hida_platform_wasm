@@ -7,7 +7,7 @@
 // along the car; windows, doors, stripes and lettering are painted on canvas
 // textures, so the shape stays light for the software renderer.
 import * as T from 'three'
-import { mat, canvasMat, FONT } from './kit'
+import { mat, canvasMat, paintPatina, FONT } from './kit'
 
 const CAR=21.3, BODY=20.8, GAP=CAR-BODY
 const FLOOR=1.13       // floor over the rail top
@@ -78,7 +78,10 @@ function sideTexture(cab:'front'|'rear'|'both'|'none',flip:boolean){
     const d=c.createLinearGradient(0,vy(1.5),0,vy(.98))
     d.addColorStop(0,'rgba(80,70,60,0)');d.addColorStop(1,'rgba(70,60,50,.35)')
     c.fillStyle=d;c.fillRect(0,vy(1.5),W,vy(.98)-vy(1.5))
-  },{rough:.45,metal:.5,clean:true})
+    // years of service: brake dust low down, streaks from the roof, a dull film
+    c.fillStyle='rgba(90,80,70,.10)';c.fillRect(0,0,W,H)
+    paintPatina(c,W,H,{streaks:1.2,stains:1,rust:.3,seed:66})
+  },{rough:.6,metal:.35,clean:true})
 }
 
 // The cab end: black mask over the windows, the gangway door in the middle,
@@ -109,7 +112,8 @@ function frontTexture(){
     const d=c.createLinearGradient(0,Y(1.6),0,Y(.95))
     d.addColorStop(0,'rgba(60,50,40,0)');d.addColorStop(1,'rgba(60,50,40,.4)')
     c.fillStyle=d;c.fillRect(0,Y(1.6),w,Y(.95)-Y(1.6))
-  },{rough:.35,metal:.6,clean:true})
+    paintPatina(c,w,h,{streaks:1,stains:1,seed:67})
+  },{rough:.55,metal:.4,clean:true})
 }
 
 // Sweep the profile along z from z0 to z1, the side texture on it.
@@ -222,7 +226,7 @@ function roofKit(g:T.Group,z0:number,len:number){
 // One car from z0 (front end) to z0+BODY; cabFront / cabRear for its ends.
 function car(g:T.Group,z0:number,cabFront:boolean,cabRear:boolean,index:number){
   const sideA=sideTexture(index===0?'front':'rear',false),sideB=sideTexture(index===0?'front':'rear',true)
-  const roof=mat(0x8c9093,{rough:.55,metal:.4})
+  const roof=mat(0x6c6a66,{rough:.75,metal:.2})   // a dirty roof
   // The +x side is painted back to front (its u runs from the rear).
   for(const m of shell(sideB,sideA,roof,z0,z0+BODY))g.add(m)
   // Ends: a cab face or a plain end with the gangway.
