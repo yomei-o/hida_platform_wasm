@@ -83,6 +83,8 @@ async function main(){
     front:{u:-3,v:-42,y:2.2,yaw:Math.PI/2,pitch:.06},
     aerial:{u:-160,v:-120,y:120,yaw:.75,pitch:-.45},
     tracks:{u:-50,v:11.4,y:3,yaw:0,pitch:-.35},
+    train:{u:-44,v:P1.v0+1.2,y:1.08+1.6,yaw:.42,pitch:-.03},
+    trainside:{u:-20,v:P1.v0+.8,y:1.08+1.6,yaw:1.25,pitch:-.02},
     top:{u:-30,v:10,y:90,yaw:0,pitch:-1.3},
   }
   // yaw 0 looks along +u (toward Takayama); positive yaw turns toward +v.

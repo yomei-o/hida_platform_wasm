@@ -174,12 +174,12 @@ function nameBoard(){
 export function stationTrain(){
   const g=trackGroup()
   const tr=buildTrain()
-  tr.position.set(T1,RAIL-.33,TRAIN_REST)
+  tr.position.set(T1,RAIL,TRAIN_REST)
   g.add(tr)
   shadows(g)
   return g
 }
-export const TRAIN_REST=-2
+export const TRAIN_REST=-32   // the front of the set, stopped at platform 1
 
 export function buildStation(season:Season,withTrain=true){
   const g=trackGroup()
