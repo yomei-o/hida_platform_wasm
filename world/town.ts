@@ -185,14 +185,43 @@ export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:
           snow.push(paint(sl,0xeef2f6,0))
           // the cornice: snow rolled over the eave, rounded, sagging between the rafters' ends,
           // thicker and thinner along its length
-          if(Math.hypot(rect.cx,rect.cz)<220){const cn=new T.CylinderGeometry(1,1,2*L+.3,7,Math.max(4,Math.round(L*1.2)));cn.rotateZ(Math.PI/2)
-           const pp=cn.attributes.position,ph=Math.sin(rect.cx*3.7+sd)*10
-           for(let i=0;i<pp.count;i++){const x=pp.getX(i),t=(x+L)/(2*L),rr=th*(.42+.18*Math.sin(x*1.3+ph)+.1*Math.sin(x*4.1+ph*2))
-             pp.setXYZ(i,x,pp.getY(i)*rr*.8-.12*Math.sin(Math.PI*Math.min(1,Math.max(0,t)))*(.5+.5*Math.sin(ph+x)),pp.getZ(i)*rr)}
-           cn.computeVertexNormals()
-           cn.translate(0,top+th*.25,sd*(S+.06));cn.rotateY(-(rect.a+(long?0:Math.PI/2)));cn.translate(rect.cx,0,rect.cz)
-           cn.deleteAttribute('uv');cn.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(cn.attributes.position.count*2),2))
-           snow.push(paint(cn,0xf0f3f6,0))}
+          if(Math.hypot(rect.cx,rect.cz)<220){
+            // the cornice: in pieces (some broken off and lying below), a flat underside with a hard
+            // edge, a rounded top, layers of successive snowfalls showing as faint lines
+            const rot=-(rect.a+(long?0:Math.PI/2)),hs=(k:number)=>Math.abs(Math.sin(rect.cx*(3.1+k)+rect.cz*(1.7-k)+sd*k)*43758.5)%1
+            let x0=-L-.15,k=0
+            while(x0<L+.1){
+              const len=Math.min(L+.15-x0,1.2+hs(k)*3),broken=hs(k+40)<.18
+              if(!broken){
+                const cn=new T.CylinderGeometry(1,1,len,8,Math.max(2,Math.round(len*2)));cn.rotateZ(Math.PI/2)
+                const pp=cn.attributes.position,ph=hs(k+7)*20,cc=new Float32Array(pp.count*3)
+                for(let i=0;i<pp.count;i++){
+                  const x=pp.getX(i),rr=th*(.42+.16*Math.sin(x*1.3+ph)+.08*Math.sin(x*4.1+ph*2))
+                  let y=pp.getY(i),z=pp.getZ(i)
+                  if(y<0)y*=.25                                        // flat underside, hard edge
+                  const yy=y*rr*.85-.08*Math.sin(Math.PI*(x/len+.5))
+                  pp.setXYZ(i,x+x0+len/2,yy,z*rr)
+                  const band=.93-.06*(Math.floor((yy+th)*9)%2)        // layers
+                  cc[i*3]=band*.98;cc[i*3+1]=band*.99;cc[i*3+2]=band
+                }
+                cn.setAttribute('color',new T.BufferAttribute(cc,3))
+                cn.computeVertexNormals()
+                cn.translate(0,top+th*.25,sd*(S+.06));cn.rotateY(rot);cn.translate(rect.cx,0,rect.cz)
+                cn.deleteAttribute('uv');cn.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(cn.attributes.position.count*2),2))
+                snow.push(cn)
+              }else{
+                // the piece that fell: blocks on the ground below the eave
+                for(let q=0;q<3;q++){
+                  const bl=new T.BoxGeometry(.3+hs(k+q)*.4,.15+hs(k+q+5)*.2,.3+hs(k+q+9)*.3)
+                  bl.rotateY(hs(k+q+3)*3);bl.translate(x0+len*(q+.5)/3,y0-.2,sd*(S+.4+hs(k+q+11)*.6))
+                  bl.rotateY(rot);bl.translate(rect.cx,0,rect.cz)
+                  bl.deleteAttribute('uv');bl.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(bl.attributes.position.count*2),2))
+                  snow.push(paint(bl,0xd8dce0,0))
+                }
+              }
+              x0+=len;k++
+            }
+          }
           if(Math.hypot(rect.cx,rect.cz)<110)for(let x=-L+.2;x<L-.2;x+=.3+Math.abs(Math.sin(x*91.7+rect.cx))*.4){
             const len=.08+Math.abs(Math.sin(x*37.3+rect.cz))**3*.7,ic=new T.CylinderGeometry(.035,.004,len,4)
             ic.translate(x,top-len/2-.02,sd*(S+.05));ic.rotateY(-(rect.a+(long?0:Math.PI/2)));ic.translate(rect.cx,0,rect.cz)

@@ -305,6 +305,7 @@ void rasterTri(DrawCtx& c,const SV& v0,const SV& v1,const SV& v2) {
         r*=k;g*=k;b*=k;
       }
       float cr,cg,cb;
+      Vec3 snowAmb;float snowK=0;   // snow's sky light, for the AO pass (contact shadows at walls)
       if(c.basic){cr=r*a[A_AR]*w;cg=g*a[A_AG]*w;cb=b*a[A_AB]*w;}
       else{
         float sh=c.useShadow&&!g_noshadow?shadowAt(*c.shadow,a[A_LX]*w,a[A_LY]*w,a[A_LZ]*w,w*c.shadowPerDepth):1;
@@ -370,7 +371,7 @@ void rasterTri(DrawCtx& c,const SV& v0,const SV& v1,const SV& v2) {
             // wrapped sun (light carries into snow), sky light from above, bluer in the hollows
             float ndl=std::max(0.f,(dot(Np,E.sun)+.3f)/1.3f)*sh*.3183f;
             float sky=(.55f+.45f*Np.y)*(1-.25f*hollow);
-            Vec3 tint{1-.12f*hollow,1-.05f*hollow,1+.1f*hollow};
+            Vec3 tint{1-.06f*hollow,1-.03f*hollow,1+.04f*hollow};
             float fine=vnoise(wx*9.f,wz*9.f);
             float al=(c.cleared?.62f:.9f)*(.88f+.12f*fine);
             float foot=w*c.pixM;
@@ -381,7 +382,11 @@ void rasterTri(DrawCtx& c,const SV& v0,const SV& v1,const SV& v2) {
             }
             // grey dirt and grit low down (thrown up by trains, ploughs and shoes)
             if(wy<.6f){float d=vnoise(wx*.5f+3,wz*.5f)*vnoise(wx*2.1f,wz*2.1f+5);al*=1-.4f*sstepR(.18f,.45f,d);}
-            float sr=(E.sunPower.x*ndl+E.skyUp.x*sky*tint.x)*al,sg=(E.sunPower.y*ndl+E.skyUp.y*sky*tint.y)*al,sb=(E.sunPower.z*ndl+E.skyUp.z*sky*tint.z*1.04f)*al;
+            // shade on snow is a pale grey-blue, not the sky's full blue (light bounces between grains)
+            float sl=E.skyUp.x*.2126f+E.skyUp.y*.7152f+E.skyUp.z*.0722f;
+            Vec3 su{sl+(E.skyUp.x-sl)*.35f,sl+(E.skyUp.y-sl)*.35f,sl+(E.skyUp.z-sl)*.35f};
+            float sr=(E.sunPower.x*ndl+su.x*sky*tint.x)*al,sg=(E.sunPower.y*ndl+su.y*sky*tint.y)*al,sb=(E.sunPower.z*ndl+su.z*sky*tint.z*1.04f)*al;
+            snowAmb=Vec3(su.x*sky*tint.x*al,su.y*sky*tint.y*al,su.z*sky*tint.z*al)*k;snowK=k;
             cr+=(sr-cr)*k;cg+=(sg-cg)*k;cb+=(sb-cb)*k;
           }
         }
@@ -407,6 +412,7 @@ void rasterTri(DrawCtx& c,const SV& v0,const SV& v1,const SV& v2) {
         if(!c.basic){
           float k=(1-fogF)*w;
           float* am=&f.amb[i*3];am[0]=r*a[A_AR]*k;am[1]=g*a[A_AG]*k;am[2]=b*a[A_AB]*k;
+          if(snowK>0){float kk=1-fogF;am[0]+=(snowAmb.x*kk-am[0])*snowK;am[1]+=(snowAmb.y*kk-am[1])*snowK;am[2]+=(snowAmb.z*kk-am[2])*snowK;}
           f.nrm[i]=v0.v->nrm?v0.v->nrm:1;
         }else f.nrm[i]=0;
       }

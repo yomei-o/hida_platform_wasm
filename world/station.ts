@@ -309,33 +309,41 @@ function snowBanks(g:T.Group){
   // shovel cuts where it drops away, lumps of thrown snow; grey and gritty at the foot.
   const r=random(1717),geos:T.BufferGeometry[]=[]
   const vn=(x:number,s:number)=>{const i=Math.floor(x),f=x-i,h=(k:number)=>{const t=Math.sin((k+s)*127.1)*43758.5453;return t-Math.floor(t)},a=h(i),b=h(i+1),t=f*f*(3-2*f);return a+(b-a)*t}
+  const block=new T.BoxGeometry(1,1,1,2,2,2)
   const bank=(v:number,u0:number,u1:number,y:number,w:number,h:number,seed:number)=>{
-    const NU=Math.max(2,Math.round((u1-u0)/.35)),NA=9
+    // section: a broad foot, flat shovelled faces, a ragged crest; height 0.3-1.2 m, wandering
+    const PX=[-1,-.82,-.5,-.15,.2,.55,.85,1],PY=[0,.45,.85,1,.95,.75,.35,0]
+    const NU=Math.max(2,Math.round((u1-u0)/.3)),NA=PX.length-1
     const pos:number[]=[],col:number[]=[],idx:number[]=[]
     for(let i=0;i<=NU;i++){
       const u=u0+(u1-u0)*i/NU
-      // height: long swells, lumps, shovel cuts (short dips nearly to the ground)
-      let hh=h*(.55+.45*vn(u*.12,seed)+.25*(vn(u*.9,seed+3)-.5))
-      const cut=vn(u*.25,seed+9);if(cut>.82)hh*=Math.max(.08,1-(cut-.82)*9)
-      const ww=w*(.75+.5*vn(u*.2,seed+5)),off=(vn(u*.15,seed+7)-.5)*w*.4
+      let hh=h*(.35+.9*vn(u*.18,seed)+.35*(vn(u*.7,seed+3)-.5))
+      const cut=vn(u*.22,seed+9);if(cut>.8)hh*=Math.max(.05,1-(cut-.8)*12)   // shovel cuts and gaps
+      const ww=w*(.7+.6*vn(u*.25,seed+5)),off=(vn(u*.15,seed+7)-.5)*w*.5
+      const lean=(vn(u*.4,seed+13)-.5)*.5                                      // collapsed to one side
       for(let j=0;j<=NA;j++){
-        const t=j/NA*Math.PI,x=-Math.cos(t),z=Math.sin(t)
-        const bump=1+.12*(vn(u*3+j*1.7,seed+11)-.5)
-        pos.push(v+off+x*ww,y+Math.pow(z,.8)*hh*bump-.02,u)
-        // the foot is grey with grit and slush, the crest clean
-        const c=.62+.36*Math.min(1,z*1.6)
-        col.push(c*.97,c*.98,c)
+        const jit=j>0&&j<NA?(vn(u*2.3+j*3.1,seed+11)-.5)*.35:0
+        pos.push(v+off+(PX[j]+lean*PY[j]+jit*.4)*ww,y+PY[j]*hh*(1+jit)-.02,u)
+        const c=.55+.42*Math.min(1,PY[j]*1.4)*(.85+.3*vn(u*1.1+j,seed+17))
+        col.push(c*.97,c*.975,c)
       }
     }
     for(let i=0;i<NU;i++)for(let j=0;j<NA;j++){const a=i*(NA+1)+j,b=a+NA+1;idx.push(a,b,a+1,a+1,b,b+1)}
-    const geo=new T.BufferGeometry()
-    geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('color',new T.Float32BufferAttribute(col,3))
-    geo.setIndex(idx);geo.computeVertexNormals();geos.push(geo)
+    const gi=new T.BufferGeometry()
+    gi.setAttribute('position',new T.Float32BufferAttribute(pos,3));gi.setAttribute('color',new T.Float32BufferAttribute(col,3))
+    gi.setIndex(idx);const geo=gi.toNonIndexed();geo.computeVertexNormals();geos.push(geo)   // flat faces: shovelled, angular
+    // thrown chunks and blocks on the crest and at the foot
+    for(let u=u0;u<u1;u+=.5+r()*1.6){
+      const sz=.08+r()*.24,onTop=r()<.5,gb=at(block,v+(r()-.5)*w*(onTop?.8:2.4),y+(onTop?h*.7:sz*.35),u,sz*(.8+r()*.6),sz*(.5+r()*.5),sz*(.8+r()*.6),r()*3,(r()-.5)*.8,(r()-.5)*.8)
+      const n=gb.attributes.position.count,cc=new Float32Array(n*3),cv=.75+r()*.2
+      for(let i=0;i<n;i++){cc[i*3]=cv*.97;cc[i*3+1]=cv*.98;cc[i*3+2]=cv}
+      gb.setAttribute('color',new T.BufferAttribute(cc,3));if(gb.index){const ni=gb.toNonIndexed();geos.push(ni)}else geos.push(gb)
+    }
   }
-  bank(P1.v0+.5,P1.u0+2,P1.u1-2,PLAT,.5,.5,1)          // platform 1, against the fence
-  bank((ISL.v0+ISL.v1)/2,ISL.u0+3,-2,PLAT,.45,.4,2)     // the island, down the middle
-  bank(T3+2.4,-160,90,0,.75,.6,3)                       // beyond track 3
-  bank(P1.v0-.8,-100,P1.u0,0,.85,.7,4)                  // along the path by the yard
+  bank(P1.v0+.55,P1.u0+2,P1.u1-2,PLAT,.55,.8,1)        // platform 1, against the fence
+  bank((ISL.v0+ISL.v1)/2,ISL.u0+3,-2,PLAT,.5,.6,2)      // the island, down the middle
+  bank(T3+2.4,-160,90,0,.8,.9,3)                        // beyond track 3
+  bank(P1.v0-.8,-100,P1.u0,0,.9,1.0,4)                  // along the path by the yard
   void r
   const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.95});m.userData.snowpile=true
   bunch(g,m,geos)

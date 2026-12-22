@@ -133,7 +133,8 @@ async function main(){
   const rot=srcAz-want
   // overcast: the CIE overcast sky (bake/sky.mjs) as backdrop and light, a faint sun
   const ovc=overcast?skyTexture(await bin('../sky_overcast.bin')):null
-  scene.environment=ovc??sky
+  // (winter-clear: the sky light less blue, so shaded snow stays a pale grey-blue)
+  if(winter&&!overcast){const ws=skyTexture(skyB,.45);ws.wrapS=T.RepeatWrapping;scene.environment=ws}else scene.environment=ovc??sky
   scene.environmentRotation.set(0,rot,0)
   scene.environmentIntensity=overcast?1.0:.72
   const sunDir=new T.Vector3(Math.cos(want)*Math.cos(SUN_EL),Math.sin(SUN_EL),Math.sin(want)*Math.cos(SUN_EL))

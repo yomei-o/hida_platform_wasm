@@ -109,7 +109,7 @@ export function applyGI(root:T.Object3D,gi:GI,scale:number){
           if(length(vViewPosition)*.00055<.03&&wvh(ivec2(floor(q*40.)))>.996)al*=1.9;
           if(${cleared?'true':'vGiWorld.y<1.3'}){vec2 f=q*2.5;ivec2 ic=ivec2(floor(f));if(wvh(ic+ivec2(91,0))<.3){vec2 d=(f-floor(f)-.5)/vec2(.14,.32);if(dot(d,d)<1.)al*=${cleared?'.72':'.85'};}}
           if(vGiWorld.y<.6){float d=wvn(q*.5+vec2(3,0))*wvn(q*2.1+vec2(0,5));al*=1.-.4*smoothstep(.18,.45,d);}
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(al)*vec3(.98-.12*hollow,.99-.05*hollow,1.02+.1*hollow),k);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(al)*vec3(.98-.06*hollow,.99-.03*hollow,1.02+.04*hollow),k);
         }`):'#include <color_fragment>')
       .replace('#include <normal_fragment_maps>',snowable&&!snowpile?`#include <normal_fragment_maps>
         if(snowK>0.)normal=normalize(mix(normal,normalize((viewMatrix*vec4(snowNw,0.)).xyz),snowK));`:'#include <normal_fragment_maps>')
