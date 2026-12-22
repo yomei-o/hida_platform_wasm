@@ -107,7 +107,12 @@ async function boot(){
       await yieldPage()
     }
   })
-  progress(85,'光と影を計算中（空の見え具合を48方向から）')
+  // Baked indirect light for the station area (optional).
+  try{
+    const gi=await fetchBytes('data/gi.bin')
+    const p=M._malloc(gi.length);heapU8().set(gi,p);M._tp_gi(p,gi.length);M._free(p)
+  }catch(e){console.warn('no gi.bin',e)}
+  progress(85,'光と影を計算中（事前計算した間接光と、空の見え具合）')
   await yieldPage()
   M.ccall('tp_finish',null,['string'],[startEra])
   progress(100,'')

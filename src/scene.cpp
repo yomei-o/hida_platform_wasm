@@ -235,6 +235,44 @@ Vec3 Sky::at(Vec3 ray,Vec3 sun) const {
   return c;
 }
 
+// ---- baked indirect light
+bool loadGI(const uint8_t* data,size_t size,GIGrid& g) {
+  if(size<40||memcmp(data,"HGI1",4))return false;
+  uint32_t n[3];memcpy(n,data+4,12);
+  float f[6];memcpy(f,data+16,24);
+  size_t count=(size_t)n[0]*n[1]*n[2]*18;
+  if(size!=40+count*4)return false;
+  g.nu=n[0];g.nv=n[1];g.ny=n[2];g.u0=f[0];g.v0=f[1];g.y0=f[2];g.pu=f[3];g.pv=f[4];g.py=f[5];
+  g.d.resize(count);memcpy(g.d.data(),data+40,count*4);
+  g.ok=true;
+  return true;
+}
+
+Vec3 GIGrid::sample(Vec3 p,Vec3 n,float dx,float dz,float& inside) const {
+  inside=0;
+  if(!ok)return {};
+  // Sample clear of the probes inside solids (cells are 1-1.25 m).
+  Vec3 q=p+n*.7f;
+  float u=q.x*dx+q.z*dz,v=q.x*dz-q.z*dx;
+  float fu=(u-u0)/pu,fv=(v-v0)/pv,fy=(q.y-y0)/py;
+  float edge=std::min({fu,fv,fy,nu-1-fu,nv-1-fv,ny-1-fy});
+  if(edge<=0)return {};
+  inside=std::min(1.f,edge/2);inside=inside*inside*(3-2*inside);
+  int iu=std::min(nu-2,(int)fu),iv=std::min(nv-2,(int)fv),iy=std::min(ny-2,(int)fy);
+  float au=fu-iu,av=fv-iv,ay=fy-iy;
+  float nlv=n.x*dz-n.z*dx,nly=n.y,nlu=n.x*dx+n.z*dz;
+  int faces[3]={nlv>=0?0:1,nly>=0?2:3,nlu>=0?4:5};
+  float w[3]={nlv*nlv,nly*nly,nlu*nlu};
+  Vec3 r;
+  for(int c=0;c<8;c++){
+    int du=c&1,dv=(c>>1)&1,dy=(c>>2)&1;
+    float wt=(du?au:1-au)*(dv?av:1-av)*(dy?ay:1-ay);
+    const float* k=&d[(((size_t)(iy+dy)*nv+(iv+dv))*nu+(iu+du))*18];
+    for(int a=0;a<3;a++){const float* f=k+faces[a]*3;r=r+Vec3(f[0],f[1],f[2])*(wt*w[a]);}
+  }
+  return r;
+}
+
 // ---- eras: a summer afternoon, an evening, a snowy winter day.
 // The station's tracks run north (-z) to south (+z); east is +x.
 static void setupEra(Era& e) {
@@ -523,6 +561,7 @@ void finishScene(Scene& s) {
     Vec3 occluded=ground*.75f+skyUp*.04f;
     fprintf(stderr,"era %s: sky %.3f %.3f %.3f ground %.3f %.3f %.3f\n",e.name.c_str(),skyUp.x,skyUp.y,skyUp.z,ground.x,ground.y,ground.z);
     std::vector<int> list=e.clusters;
+    const bool useGI=s.gi.ok&&e.name=="day";
     parallelFor((int)list.size(),[&](int li){
       Cluster& cl=s.clusters[list[li]];
       const Material& mat=s.materials[cl.material];
@@ -540,6 +579,12 @@ void finishScene(Scene& s) {
             float c=dot(nn,dirs[k]);
             if(c<=0)continue;
             r=r+((bits>>k)&1?L[k]:occluded)*(c*2.f/K);
+          }
+          // Inside the baked grid, the probes (sky, bounced sun, walls) take over.
+          if(useGI){
+            float in;
+            Vec3 g=s.gi.sample({v.x,v.y,v.z},nn,s.view[0],s.view[1],in);
+            if(in>0)r=r+(g-r)*in;
           }
           return r;
         };

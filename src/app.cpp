@@ -171,6 +171,7 @@ API int tp_sky(int era,const uint8_t* data,int size,float uSun) {
   k.uSun=uSun;
   return 1;
 }
+API int tp_gi(const uint8_t* data,int size) { return app&&loadGI(data,size,app->scene.gi)?1:0; }
 API int tp_era_count() { return app?(int)app->scene.eras.size():0; }
 API int tp_texture(int w,int h,int flags,const char* name,const uint32_t* rgba) {
   return addTexture(app->scene,w,h,flags,name,rgba);

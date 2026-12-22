@@ -10,7 +10,8 @@
     "@napi-rs/canvas": "1.2.1",
     "esbuild": "0.25.10",
     "pbf": "^4.0.1",
-    "three": "0.187.0"
+    "three": "0.187.0",
+    "three-mesh-bvh": "^0.9.1"
   },
   "devDependencies": {
     "playwright-core": "^1.55.0"

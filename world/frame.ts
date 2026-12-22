@@ -25,3 +25,7 @@ export const BLD={u0:-15,u1:8,v0:-8,v1:3.9}   // station building
 export const FB_U=28.5                        // footbridge in the station
 export const NB={u:-89.5,v0:-4.6,v1:34.6}     // public footbridge to the north-west
 export const DECK=RAIL+5.6                    // footbridge floors
+
+// Indirect light probes (bake/gi.mjs): a grid in the track frame over the
+// walkable station area. Six irradiance directions per probe (±v, ±y, ±u).
+export const GI={u0:-112,v0:-42,y0:-.5,nu:146,nv:66,ny:12,pu:1.25,pv:1.25,py:1.0}

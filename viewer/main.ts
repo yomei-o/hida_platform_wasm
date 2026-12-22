@@ -12,6 +12,7 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js'
 import { loadWorld, PHOTO_VIEW } from '../world/build'
 import { browserIO } from '../web/io'
 import { base } from '../web/surfaces'
+import { parseGI, applyGI } from '../world/gi'
 import { toWorld, P1 } from '../world/frame'
 
 const params=new URLSearchParams(location.search)
@@ -73,6 +74,10 @@ async function main(){
   scene.fog=new T.FogExp2(0xb4c4d4,.00016)
 
   scene.add(world,train)
+  if(params.get('gi')!=='0'){
+    const gi=parseGI(await bin('../data/gi.bin'))
+    console.log('gi materials',applyGI(scene,gi,Number(params.get('gis')??1.8)))
+  }
   world.traverse(o=>{if(o instanceof T.Mesh){o.receiveShadow=true;o.castShadow=o.castShadow||!(o.material as any).map?.name?.startsWith('photo')}})
 
   const camera=new T.PerspectiveCamera(Number(params.get('fov')??(params.get('view')==='photo'||!params.get('view')?31:46)),innerWidth/innerHeight,.1,12000)

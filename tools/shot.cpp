@@ -49,6 +49,7 @@ int main(int argc,char** argv) {
   };
   if(!tp::parseScene(data.data(),data.size(),scene,onEras,&ctx)){fprintf(stderr,"%s\n",scene.error.c_str());return 1;}
   data.clear();data.shrink_to_fit();
+  {auto g=readFile(docs+"/data/gi.bin");if(!g.empty()&&tp::loadGI(g.data(),g.size(),scene.gi))printf("gi grid %dx%dx%d\n",scene.gi.nu,scene.gi.nv,scene.gi.ny);}
   lap("parsed, clustered");
   printf("%zu clusters, %zu triangles, %zu vertices (%.0f MiB)\n",scene.clusters.size(),scene.triangles,
     scene.vertices,scene.vertices*sizeof(tp::Vtx)/1048576.0);

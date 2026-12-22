@@ -128,6 +128,20 @@ struct Era {
   std::vector<int> clusters;
 };
 
+// Baked indirect light (bake/gi.mjs): a probe grid in the track frame
+// (u along view[0..1], v across), six directions per probe, irradiance / pi
+// in the 'day' era's units.
+struct GIGrid {
+  int nu=0,nv=0,ny=0;
+  float u0=0,v0=0,y0=0,pu=1,pv=1,py=1;
+  std::vector<float> d;   // [iy][iv][iu][face 6][rgb]
+  bool ok=false;
+  // Radiance-equivalent light arriving at p for normal n; `inside` goes to 0
+  // near the grid's edges (blend with the sky-visibility estimate there).
+  Vec3 sample(Vec3 p,Vec3 n,float dx,float dz,float& inside) const;
+};
+bool loadGI(const uint8_t* data,size_t size,GIGrid& g);
+
 struct Scene {
   std::vector<Texture> textures;
   std::vector<Material> materials;
@@ -135,6 +149,7 @@ struct Scene {
   std::vector<Era> eras;
   std::vector<Obstacle> obstacles;
   std::vector<Walkway> walkways;
+  GIGrid gi;
   float spawn[4]={0,0,3.14159f,0};   // x z yaw pitch
   // view[0..1]: the direction the train runs (x,z; it moves by dz along it),
   // view[2]: eye height when there are no walkways (free camera), view[3]: fovY.
