@@ -52,7 +52,7 @@ export function applyGI(root:T.Object3D,gi:GI,scale:number){
     const prev=m.onBeforeCompile,pk=m.customProgramCacheKey()
     const ud=m.userData,weather=!(ud.organic||ud.canopy||ud.indoor||ud.lamp)&&!m.transparent&&m.emissive.r+m.emissive.g+m.emissive.b<=0
     // winter snow on what faces up (src/render.cpp): not on lamps, glass, metal, the photo ground
-    const snowable=snowOn.value>0&&!(ud.canopy||ud.indoor||ud.lamp)&&!m.transparent&&m.emissive.r+m.emissive.g+m.emissive.b<=0&&(m.metalness??0)<.5,cleared=!!ud.cleared,snowpile=!!ud.snowpile
+    const snowable=snowOn.value>0&&!(ud.canopy||ud.indoor||ud.lamp)&&!m.transparent&&m.emissive.r+m.emissive.g+m.emissive.b<=0&&(m.metalness??0)<.5,swept=!!ud.swept,cleared=!!ud.cleared||swept,snowpile=!!ud.snowpile
     m.onBeforeCompile=(s,r)=>{
       prev?.call(m,s,r)
       Object.assign(s.uniforms,uniforms)
@@ -98,6 +98,9 @@ export function applyGI(root:T.Object3D,gi:GI,scale:number){
           vec2 q=vGiWorld.xz;
           float p=wvn(q*.7)*.6+wvn(q*2.9+vec2(7))*.4;
           ${cleared?'float cov=smoothstep(.58,.8,p)*.85;diffuseColor.rgb*=1.-.3*snowAmt*up*smoothstep(.45,.75,1.-p);':'float cov=smoothstep(.02,.26,p);'}
+          ${cleared?'':`if(vGiWorld.y>2.2){float dl=length(n.xz)+1e-4;vec2 ad=n.xz/dl;float along=dot(q,ad),across=q.y*ad.x-q.x*ad.y;
+            float tg=wvn(vec2(across*.9,along*.18))*.7+wvn(vec2(across*2.3,along*.5))*.3;cov=1.-.55*smoothstep(.62,.85,tg)*smoothstep(.2,.5,dl);}`}
+          ${swept?'cov*=.3;':''}
           float k=snowAmt*up*cov;
           // relief: drifts, lumps, ripples; the lighting below uses its normal (snowNw)
           float wk=${cleared?'.5':'1.'},e=.05;
@@ -138,7 +141,7 @@ export function applyGI(root:T.Object3D,gi:GI,scale:number){
           }
         }`)
     }
-    m.customProgramCacheKey=()=>'gi'+(weather?'w':'')+(snowable?(snowpile?'sp':cleared?'sc':'s'):'')+pk
+    m.customProgramCacheKey=()=>'gi'+(weather?'w':'')+(snowable?(snowpile?'sp':swept?'sw':cleared?'sc':'s'):'')+pk
     m.needsUpdate=true
   })
   return done.size

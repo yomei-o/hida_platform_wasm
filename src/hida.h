@@ -65,6 +65,7 @@ struct Material {
   bool indoor=false;   // lit by the room lights as well as the sky
   bool canopy=false;   // aerial photo: forest pixels get tree crowns (render.cpp canopyShade)
   bool snowpile=false; // a heap or slab of snow itself: keep its smooth vertex light, add the grain
+  bool swept=false;    // the platform lines: kept clear, only a little slush
   bool cleared=false;  // walked and ploughed (platforms, forecourt): only patches of snow and slush
   bool cutout() const { return alphaTest>0; }
   bool blend() const { return (flags&M_TRANSPARENT)!=0; }

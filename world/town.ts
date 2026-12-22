@@ -149,8 +149,9 @@ export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:
     // their plaster and paint gone grey-brown to a different degree.
     const age=Math.abs(Math.sin(cx*3.17+cz*5.71)*24634.6)%1
     const aged=(hex:number,k:number)=>{const c=new T.Color(hex).lerp(new T.Color(0x8f8676),k);return c.getHex()}
-    if(isTimber)timber.push(paint(wg,aged(0xb3aa98,.25+.4*age),.08))
-    else walls.push(paint(wg,aged(WALLS[Math.floor(r()*WALLS.length)],.15+.4*age),.12))
+    const wallHex=isTimber?aged(0xb3aa98,.25+.4*age):aged(WALLS[Math.floor(r()*WALLS.length)],.15+.4*age)
+    if(isTimber)timber.push(paint(wg,wallHex,.08))
+    else walls.push(paint(wg,wallHex,.12))
     count++
     if(pitched){
       // Gable along the long side (sometimes hipped), 0.5 m eaves.
@@ -160,7 +161,19 @@ export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:
       const hip=r()<.35?Math.min(S*.9,L*.6):0
       const top=y0-.3+h
       const v=[[-L,0,-S],[L,0,-S],[L,0,S],[-L,0,S],[-L+hip,rise,0],[L-hip,rise,0]]
-      const tri=[[0,4,1],[1,4,5],[2,5,4],[2,4,3],[0,3,4],[1,5,2]]
+      // A gable roof's end triangles are walls (plaster or boards), set in under the overhang,
+      // not roofing: they read as dark roof faces otherwise (and take no snow).
+      // (winter only for now: the summer look is kept exactly as it is)
+      const gableWalls=hip===0&&SEASON==='winter'
+      const tri=!gableWalls?[[0,4,1],[1,4,5],[2,5,4],[2,4,3],[0,3,4],[1,5,2]]:[[0,4,1],[1,4,5],[2,5,4],[2,4,3]]
+      if(gableWalls){
+        const gx=L-.5,gs=S-.5,gr=rise*gs/S,gp:number[]=[]
+        gp.push(-gx,0,-gs, -gx,0,gs, -gx,gr,0,  gx,0,-gs, gx,gr,0, gx,0,gs)
+        const gg=new T.BufferGeometry();gg.setAttribute('position',new T.Float32BufferAttribute(gp,3));gg.computeVertexNormals()
+        gg.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(12),2))
+        gg.rotateY(-(rect.a+(long?0:Math.PI/2)));gg.translate(rect.cx,y0-.3+h,rect.cz)
+        details.push(paint(gg,wallHex,0))
+      }
       const pos:number[]=[],uv:number[]=[]
       for(const t of tri)for(const k of t){pos.push(v[k][0],v[k][1],v[k][2]);uv.push(v[k][0]/1.6,(v[k][2]+v[k][1])/1.6)}
       const rg=new T.BufferGeometry()
@@ -201,7 +214,7 @@ export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:
                   if(y<0)y*=.25                                        // flat underside, hard edge
                   const yy=y*rr*.85-.08*Math.sin(Math.PI*(x/len+.5))
                   pp.setXYZ(i,x+x0+len/2,yy,z*rr)
-                  const band=.93-.06*(Math.floor((yy+th)*9)%2)        // layers
+                  const band=.93-.015*(Math.floor((yy+th)*9)%2)       // (faint) layers
                   cc[i*3]=band*.98;cc[i*3+1]=band*.99;cc[i*3+2]=band
                 }
                 cn.setAttribute('color',new T.BufferAttribute(cc,3))
@@ -212,7 +225,7 @@ export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:
               }else{
                 // the piece that fell: blocks on the ground below the eave
                 for(let q=0;q<3;q++){
-                  const bl=new T.BoxGeometry(.3+hs(k+q)*.4,.15+hs(k+q+5)*.2,.3+hs(k+q+9)*.3)
+                  const bl=new T.IcosahedronGeometry(.5,1);bl.scale(.3+hs(k+q)*.4,.15+hs(k+q+5)*.2,.3+hs(k+q+9)*.3)
                   bl.rotateY(hs(k+q+3)*3);bl.translate(x0+len*(q+.5)/3,y0-.2,sd*(S+.4+hs(k+q+11)*.6))
                   bl.rotateY(rot);bl.translate(rect.cx,0,rect.cz)
                   bl.deleteAttribute('uv');bl.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(bl.attributes.position.count*2),2))

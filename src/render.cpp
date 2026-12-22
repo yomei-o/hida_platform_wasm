@@ -98,7 +98,7 @@ struct DrawCtx {
   uint8_t dynamic;       // moving object (the train): no history reuse
   bool canopy=false;     // forest crowns on the aerial photo
   bool weather=false;    // grime and streaks of age (weatherK)
-  float snow=0;bool cleared=false,snowpile=false;   // winter: snow on surfaces facing up
+  float snow=0;bool cleared=false,snowpile=false,swept=false;   // winter: snow on surfaces facing up
   float pixM=0;          // one pixel's footprint in metres, per metre of depth
   // Per-pixel reflections for smooth surfaces (glass, metal, paint): the sky
   // seen in the mirror direction and the sun's highlight (GGX), as in
@@ -359,7 +359,16 @@ void rasterTri(DrawCtx& c,const SV& v0,const SV& v1,const SV& v2) {
           float wx=a[A_WX]*w,wz=a[A_WZ]*w;
           float up=sstepR(.4f,.8f,wN.y);
           float p=vnoise(wx*.7f,wz*.7f)*.6f+vnoise(wx*2.9f+7,wz*2.9f)*.4f;
+          float wyy=a[A_WY]*w;
           float cov=c.cleared?sstepR(.58f,.8f,p)*.85f:sstepR(.02f,.26f,p);
+          // roofs: a continuous blanket, thinning in soft tongues that slide down the pitch
+          if(!c.cleared&&wyy>2.2f){
+            float dl=std::sqrt(wN.x*wN.x+wN.z*wN.z)+1e-4f,ax=wN.x/dl,az=wN.z/dl;
+            float along=wx*ax+wz*az,across=-wx*az+wz*ax;
+            float tg=vnoise(across*.9f,along*.18f)*.7f+vnoise(across*2.3f,along*.5f)*.3f;
+            cov=1-.55f*sstepR(.62f,.85f,tg)*sstepR(.2f,.5f,dl);
+          }
+          if(c.swept)cov*=.3f;
           float k=c.snow*up*cov;
           if(c.cleared){float wet=1-.3f*c.snow*up*sstepR(.45f,.75f,1-p);cr*=wet;cg*=wet;cb*=wet;}
           if(k>0){
@@ -539,7 +548,7 @@ void drawBand(const View& V,Frame& f,int y0,int y1,DrawStats& st,long long* coun
     }
     c.canopy=m.canopy;c.era=&e;c.pixM=2/(V.fy*H);
     c.dynamic=(it.off.x!=0||it.off.y!=0||it.off.z!=0)?1:0;
-    c.snow=(!c.basic&&!c.blend&&!c.dynamic&&m.metal<.5f&&!m.indoor&&!m.canopy&&m.emissive.x+m.emissive.y+m.emissive.z<=0)?e.snow:0;c.cleared=m.cleared;c.snowpile=m.snowpile;
+    c.snow=(!c.basic&&!c.blend&&!c.dynamic&&m.metal<.5f&&!m.indoor&&!m.canopy&&m.emissive.x+m.emissive.y+m.emissive.z<=0)?e.snow:0;c.cleared=m.cleared||m.swept;c.snowpile=m.snowpile;c.swept=m.swept;
     c.weather=!m.organic&&!m.canopy&&!m.indoor&&!c.basic&&!c.blend&&!c.dynamic&&m.emissive.x+m.emissive.y+m.emissive.z<=0&&!g_noweather;
     c.y0=y0;c.y1=y1;c.tileDirty=dirty.data();c.tilesW=tilesW;c.counters=counters;
     bool cullBack=!(m.flags&M_DOUBLE);

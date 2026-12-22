@@ -46,7 +46,7 @@ function platform(g:T.Group,v0:number,v1:number,u0:number,u1:number,edges:number
   const lip=.1
   const a=edges.includes(v0)?v0-lip:v0,b=edges.includes(v1)?v1+lip:v1
   box(g,top,(a+b)/2,PLAT-.05,(u0+u1)/2,b-a,.1,u1-u0,{tile:5.5,step:1.6})   // large tile: the repairs must not repeat visibly
-  const white=mat(0xc4c0b6,{rough:.9})
+  const white=mat(0xc4c0b6,{rough:.9});white.userData.swept=true   // kept clear in winter: the lines show
   // the tactile strip, decades old: faded, grimy, tiles worn pale or missing in places
   const yellow=canvasMat(64,256,(c,w,h)=>{
     c.fillStyle='#b09848';c.fillRect(0,0,w,h)
@@ -55,6 +55,7 @@ function platform(g:T.Group,v0:number,v1:number,u0:number,u1:number,edges:number
     for(let i=0;i<40;i++){c.fillStyle=r()<.6?`rgba(60,50,35,${.15+r()*.25})`:`rgba(220,210,180,${.15+r()*.2})`;c.fillRect(r()*w,r()*h,4+r()*20,3+r()*14)}
     paintPatina(c,w,h,{stains:1.5,gum:.8,seed:81})
   },{repeat:true,rough:.85})
+  yellow.userData.swept=true
   for(const e of edges){
     const s=e===v0?1:-1,ex=e===v0?a:b
     box(g,white,ex+s*.12,PLAT+.004,(u0+u1)/2,.24,.01,u1-u0,{step:4})
@@ -309,7 +310,9 @@ function snowBanks(g:T.Group){
   // shovel cuts where it drops away, lumps of thrown snow; grey and gritty at the foot.
   const r=random(1717),geos:T.BufferGeometry[]=[]
   const vn=(x:number,s:number)=>{const i=Math.floor(x),f=x-i,h=(k:number)=>{const t=Math.sin((k+s)*127.1)*43758.5453;return t-Math.floor(t)},a=h(i),b=h(i+1),t=f*f*(3-2*f);return a+(b-a)*t}
-  const block=new T.BoxGeometry(1,1,1,2,2,2)
+  // a clod of snow: a subdivided ball pushed in and out, smooth normals (no cubes)
+  const block=new T.IcosahedronGeometry(.5,1)
+  {const p=block.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),k=1+.18*Math.sin(x*9.1+y*5.3)+.12*Math.sin(z*11.7-x*3.1);p.setXYZ(i,x*k,y*k*.8,z*k)};block.computeVertexNormals()}
   const bank=(v:number,u0:number,u1:number,y:number,w:number,h:number,seed:number)=>{
     // section: a broad foot, flat shovelled faces, a ragged crest; height 0.3-1.2 m, wandering
     const PX=[-1,-.82,-.5,-.15,.2,.55,.85,1],PY=[0,.45,.85,1,.95,.75,.35,0]
@@ -331,7 +334,7 @@ function snowBanks(g:T.Group){
     for(let i=0;i<NU;i++)for(let j=0;j<NA;j++){const a=i*(NA+1)+j,b=a+NA+1;idx.push(a,b,a+1,a+1,b,b+1)}
     const gi=new T.BufferGeometry()
     gi.setAttribute('position',new T.Float32BufferAttribute(pos,3));gi.setAttribute('color',new T.Float32BufferAttribute(col,3))
-    gi.setIndex(idx);const geo=gi.toNonIndexed();geo.computeVertexNormals();geos.push(geo)   // flat faces: shovelled, angular
+    gi.setIndex(idx);gi.computeVertexNormals();geos.push(gi)   // smooth normals: rounded, not faceted
     // thrown chunks and blocks on the crest and at the foot
     for(let u=u0;u<u1;u+=.5+r()*1.6){
       const sz=.08+r()*.24,onTop=r()<.5,gb=at(block,v+(r()-.5)*w*(onTop?.8:2.4),y+(onTop?h*.7:sz*.35),u,sz*(.8+r()*.6),sz*(.5+r()*.5),sz*(.8+r()*.6),r()*3,(r()-.5)*.8,(r()-.5)*.8)

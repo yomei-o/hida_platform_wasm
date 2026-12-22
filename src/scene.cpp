@@ -179,6 +179,7 @@ int addMaterial(Scene& s,const float f[10],const int maps[3],uint32_t flags,cons
   m.canopy=jsonTrue(info,"canopy");
   m.cleared=jsonTrue(info,"cleared");
   m.snowpile=jsonTrue(info,"snowpile");
+  m.swept=jsonTrue(info,"swept");
   s.materials.push_back(m);
   return (int)s.materials.size()-1;
 }
