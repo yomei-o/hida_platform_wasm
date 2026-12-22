@@ -62,7 +62,7 @@ async function main(){
   renderer.setPixelRatio(Math.min(devicePixelRatio,2))
   renderer.setSize(innerWidth,innerHeight)
   renderer.toneMapping=T.ACESFilmicToneMapping
-  renderer.toneMappingExposure=Number(params.get('exposure')??.85)
+  renderer.toneMappingExposure=Number(params.get('exposure')??1.0)
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFSoftShadowMap
   document.body.prepend(renderer.domElement)

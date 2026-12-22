@@ -77,8 +77,18 @@ function roofTexture(){
   const c=document.createElement('canvas');c.width=128;c.height=128
   const g=c.getContext('2d')!
   g.fillStyle='#fff';g.fillRect(0,0,128,128)
-  for(let x=0;x<128;x+=8){const gr=g.createLinearGradient(x,0,x+8,0);gr.addColorStop(0,'rgba(255,255,255,.0)');gr.addColorStop(.5,'rgba(0,0,0,.22)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(x,0,8,128)}
-  const r=rand(3);for(let i=0;i<400;i++){g.fillStyle=`rgba(90,60,40,${r()*.12})`;g.fillRect(r()*128,r()*128,2,6)}
+  // Standing seams every 0.4 m down the slope: a lit edge and a shadow line,
+  // so a low sun picks the roofs out instead of flat colour.
+  const r=rand(3)
+  for(let x=0;x<128;x+=32){
+    g.fillStyle='rgba(255,255,255,.35)';g.fillRect(x,0,2,128)
+    g.fillStyle='rgba(0,0,0,.35)';g.fillRect(x+2,0,2,128)
+    const gr=g.createLinearGradient(x+4,0,x+32,0);gr.addColorStop(0,'rgba(0,0,0,.10)');gr.addColorStop(1,'rgba(255,255,255,.06)');g.fillStyle=gr;g.fillRect(x+4,0,28,128)
+  }
+  // Fading and grime running down each pan, a little rust.
+  for(let i=0;i<60;i++){const x=Math.floor(r()*4)*32+4+r()*26;g.fillStyle=`rgba(${r()<.5?'255,250,240':'40,30,25'},${.04+r()*.08})`;g.fillRect(x,r()*128,2+r()*8,20+r()*90)}
+  for(let i=0;i<400;i++){g.fillStyle=`rgba(90,60,40,${r()*.12})`;g.fillRect(r()*128,r()*128,2,6)}
+  paintPatina(g,128,128,{stains:.6,rust:.3,seed:37})
   const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8
   return t
 }
