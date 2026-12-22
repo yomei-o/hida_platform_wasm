@@ -62,6 +62,78 @@ export function canvasMat(w:number,h:number,draw:(c:CanvasRenderingContext2D,w:n
   return m
 }
 
+// ---- patina: the marks of use and weather, painted over a surface
+// (after tokyo-platform's patina/surface: stains, streaks, cracks, gum, rust).
+export type Patina={streaks?:number,stains?:number,cracks?:number,gum?:number,rust?:number,moss?:number,seed?:number}
+export function paintPatina(c:CanvasRenderingContext2D,w:number,h:number,p:Patina){
+  const r=random(p.seed??97)
+  // Broad blotches: damp, dirt, uneven cure.
+  for(let i=0;i<(p.stains??0)*18;i++){
+    const x=r()*w,y=r()*h,rx=6+r()*w*.18,ry=4+r()*h*.12
+    const g=c.createRadialGradient(x,y,0,x,y,Math.max(rx,ry))
+    const a=.04+r()*.08
+    g.addColorStop(0,`rgba(40,34,28,${a})`);g.addColorStop(1,'rgba(40,34,28,0)')
+    c.fillStyle=g;c.beginPath();c.ellipse(x,y,rx,ry,r()*3,0,7);c.fill()
+  }
+  // Rain streaks running down from the top of the tile.
+  for(let i=0;i<(p.streaks??0)*30;i++){
+    const x=r()*w,len=h*(.2+r()*.8),wd=1+r()*3
+    const g=c.createLinearGradient(0,0,0,len)
+    g.addColorStop(0,`rgba(30,28,24,${.10+r()*.14})`);g.addColorStop(1,'rgba(30,28,24,0)')
+    c.fillStyle=g;c.fillRect(x,0,wd,len)
+  }
+  // Hairline cracks: short random walks.
+  c.lineCap='round'
+  for(let i=0;i<(p.cracks??0)*8;i++){
+    let x=r()*w,y=r()*h,a=r()*6.28
+    c.strokeStyle=`rgba(25,22,20,${.25+r()*.25})`;c.lineWidth=.6+r()*.8
+    c.beginPath();c.moveTo(x,y)
+    for(let k=0;k<6+r()*14;k++){a+=(r()-.5)*1.2;x+=Math.cos(a)*(3+r()*6);y+=Math.sin(a)*(3+r()*6);c.lineTo(x,y)}
+    c.stroke()
+  }
+  // Flattened chewing gum: small pale-dark dots on walked floors.
+  for(let i=0;i<(p.gum??0)*60;i++){
+    const x=r()*w,y=r()*h,s=1+r()*2.2
+    c.fillStyle=r()<.7?`rgba(40,38,36,${.35+r()*.3})`:`rgba(210,205,195,${.3+r()*.3})`
+    c.beginPath();c.ellipse(x,y,s,s*(.7+r()*.3),r()*3,0,7);c.fill()
+  }
+  // Rust: spots and short runs.
+  for(let i=0;i<(p.rust??0)*24;i++){
+    const x=r()*w,y=r()*h,s=1+r()*4
+    c.fillStyle=`rgba(${120+r()*40|0},${60+r()*20|0},${30+r()*15|0},${.25+r()*.35})`
+    c.beginPath();c.ellipse(x,y,s,s*.7,r()*3,0,7);c.fill()
+    if(r()<.5){const g=c.createLinearGradient(0,y,0,y+12+r()*30);g.addColorStop(0,'rgba(120,60,30,.25)');g.addColorStop(1,'rgba(120,60,30,0)');c.fillStyle=g;c.fillRect(x-1,y,2,40)}
+  }
+  // Moss / algae along the bottom of the tile.
+  if(p.moss){
+    const g=c.createLinearGradient(0,h*.7,0,h)
+    g.addColorStop(0,'rgba(60,80,40,0)');g.addColorStop(1,`rgba(60,80,40,${.25*p.moss})`)
+    c.fillStyle=g;c.fillRect(0,h*.7,w,h*.3)
+    for(let i=0;i<40*p.moss;i++){c.fillStyle=`rgba(${50+r()*30|0},${80+r()*30|0},${35+r()*15|0},${.2+r()*.3})`;c.beginPath();c.ellipse(r()*w,h*(.8+r()*.2),2+r()*6,1+r()*3,0,0,7);c.fill()}
+  }
+}
+
+// Walked asphalt (platform tops): the photo with gum, stains, patches, cracks.
+export function walkedAsphalt(tone='#77736d'){
+  return cached('wa'+tone,()=>canvasMat(512,512,(c,w,h)=>{
+    const src=surfaces.get('asphalt_02')?.image as any
+    if(src)c.drawImage(src,0,0,w,h);else{c.fillStyle='#555';c.fillRect(0,0,w,h)}
+    c.globalCompositeOperation='multiply';c.fillStyle=tone;c.fillRect(0,0,w,h);c.globalCompositeOperation='source-over'
+    // Two rectangular repairs in fresher, darker asphalt.
+    const r=random(5)
+    for(let i=0;i<2;i++){c.fillStyle=`rgba(25,25,25,${.25+r()*.15})`;c.fillRect(r()*w*.7,r()*h*.7,40+r()*120,30+r()*80)}
+    paintPatina(c,w,h,{stains:1,cracks:1.2,gum:1,seed:31})
+  },{repeat:true,rough:.85}))
+}
+// Painted steel: faded paint, rust at the edges and bolts.
+export function paintedSteel(tone='#6d7678'){
+  return cached('ps'+tone,()=>canvasMat(128,128,(c,w,h)=>{
+    c.fillStyle=tone;c.fillRect(0,0,w,h)
+    speckle(c,w,h,600,.06,13)
+    paintPatina(c,w,h,{stains:.5,rust:.6,streaks:.3,seed:17})
+  },{repeat:true,rough:.5,metal:.45}))
+}
+
 // ---- surface patterns drawn on canvases (cached by their arguments)
 const pats=new Map<string,T.MeshStandardMaterial>()
 function cached(key:string,make:()=>T.MeshStandardMaterial){
@@ -81,6 +153,7 @@ export function plaster(tone='#ece6d6',o:{indoor?:boolean}={}){
     const r=random(11)
     for(let i=0;i<14;i++){c.fillStyle=`rgba(90,80,60,${.02+r()*.03})`;c.beginPath();c.ellipse(r()*w,r()*h,8+r()*30,6+r()*20,r()*3,0,7);c.fill()}
     speckle(c,w,h,1500,.06,3)
+    if(!o.indoor)paintPatina(c,w,h,{streaks:.35,seed:41})
   },{repeat:true,rough:.92,indoor:o.indoor}))
 }
 // Namako-kabe: black tiles set on the diagonal with raised white joints.
@@ -185,6 +258,8 @@ export function concrete(tone='#bdbab3',joint=true){
         c.beginPath();c.ellipse(r()*w,r()*h,20+r()*50,10+r()*30,r()*3,0,7);c.fill()
       }
       if(joint){c.fillStyle='rgba(0,0,0,.18)';c.fillRect(0,0,w,2);c.fillRect(0,0,2,h)}
+      // Weather: damp patches, hairline cracks, streaks from the top, a little moss at the foot.
+      paintPatina(c,w,h,{stains:.8,cracks:.6,streaks:.5,moss:.5,seed:tone.length*13+(joint?1:0)})
     },{repeat:true,rough:.85})
     concretes.set(key,m)
   }

@@ -1,7 +1,7 @@
 // The station in the track frame (local x = v across, local z = u along).
 // Positions from GSI / OSM (see frame.ts); looks from photos of the station.
 import * as T from 'three'
-import { box, span, mat, concrete, canvasMat, siding, plaster, checker, random, FONT, type Season } from '../scene/kit'
+import { box, span, mat, concrete, canvasMat, siding, plaster, checker, random, walkedAsphalt, paintedSteel, FONT, type Season } from '../scene/kit'
 import { buildBuilding } from '../scene/building'
 import { buildTrain } from '../scene/train'
 import { BLD as OLD_BLD } from '../scene/layout'
@@ -33,7 +33,7 @@ function track(g:T.Group,v:number,u0:number,u1:number){
 
 function platform(g:T.Group,v0:number,v1:number,u0:number,u1:number,edges:number[]){
   // Platform tops are dark asphalt in the photos, with concrete edges.
-  const top=mat(0x75716b,{map:'asphalt_02',rough:.85}),side=concrete('#8e8a83')
+  const top=walkedAsphalt('#8a857e'),side=concrete('#8e8a83')
   span(g,side,v0,0,u0,v1,PLAT-.1,u1,2)
   const lip=.1
   const a=edges.includes(v0)?v0-lip:v0,b=edges.includes(v1)?v1+lip:v1
@@ -56,7 +56,7 @@ function trough(g:T.Group,v:number,u0:number,u1:number){
 }
 
 function canopy(g:T.Group,v0:number,v1:number,u0:number,u1:number,posts:number[],y:number,roof:T.Material){
-  const steel=mat(0x6d7678,{rough:.5,metal:.5})
+  const steel=paintedSteel('#6d7678')
   for(const pv of posts)for(let u=u0+1.5;u<=u1-1.4;u+=6.5)box(g,steel,pv,(PLAT+y)/2,u,.18,y-PLAT,.18)
   for(let u=u0+1.5;u<=u1-1.4;u+=6.5)box(g,steel,(v0+v1)/2,y-.1,u,v1-v0,.18,.12)
   box(g,roof,(v0+v1)/2,y+.05,(u0+u1)/2,v1-v0,.07,u1-u0,{tile:1.6,step:2,rz:.04})
@@ -74,7 +74,7 @@ function stairs(g:T.Group,v:number,uTop:number,uBot:number,yTop:number,yBot:numb
 
 // The footbridge between platform 1 and the island, roofed and glazed.
 function stationBridge(g:T.Group){
-  const wall=siding('#ded8c6',14),frame=mat(0x4a4f52,{rough:.5,metal:.5})
+  const wall=siding('#ded8c6',14),frame=paintedSteel('#4a4f52')
   const glass=mat(0x9fb3be,{opacity:.3,rough:.05,metal:.2})
   const roof=siding('#5f6b66',10,{roof:true}),floorM=checker('#5b4636','#cdbf9f')
   const v0=P1.v0+.6,v1=ISL.v1-1.2,u0=FB_U-1.4,u1=FB_U+1.4
@@ -104,7 +104,7 @@ function stationBridge(g:T.Group){
 // The public footbridge north-west of the station: open, with steel mesh
 // fences, a long ramp and stairs down to the station side, stairs on the far side.
 function publicBridge(g:T.Group){
-  const steel=mat(0x6d7f7c,{rough:.5,metal:.45}),deckM=mat(0x7d7a74,{map:'asphalt_02',rough:.9})
+  const steel=paintedSteel('#6d7f7c'),deckM=mat(0x7d7a74,{map:'asphalt_02',rough:.9})
   const paint=mat(0xb5bfbb,{rough:.5,metal:.3})
   const mesh=canvasMat(64,64,(c,w,h)=>{
     c.clearRect(0,0,w,h);c.strokeStyle='rgba(80,96,94,1)';c.lineWidth=2.4
@@ -215,7 +215,7 @@ export function buildStation(season:Season,withTrain=true){
     for(const s of [-1,1])box(g,post,v,PLAT+1.1,u+s*.95,.08,2.2,.08)
   }
   // Fence along the back of platform 1 beyond the building, and along the bank.
-  const fm=mat(0x6f7a7c,{rough:.5,metal:.4})
+  const fm=paintedSteel('#6f7a7c')
   for(const [a,b] of [[P1.u0,BLD.u0-10],[21,P1.u1]]){
     box(g,fm,P1.v0-.05,PLAT+1.1,(a+b)/2,.05,.05,b-a);for(let u=a;u<=b;u+=2)box(g,fm,P1.v0-.05,PLAT+.55,u,.05,1.1,.05)
   }
