@@ -122,6 +122,7 @@ struct Era {
   float skyGain=1;          // scales the sky's light on surfaces (not the sky itself)
   float skyView=1,skySat=1; // the sky as seen: brightness and colour of the backdrop
   float skyPolar=0;         // polariser: how much the blue 90 deg from the sun darkens
+  float cloudContrast=0;    // exponent stretching the clouds' brightness about a mid grey
   // AgX tone curve and auto exposure (from kamakura_crossing_wasm). With
   // autoExposure the exposure meters the frame (centre-weighted, sky counted
   // less) to mid-grey, times 2^aeBias; `exposure` is then unused.
@@ -190,7 +191,7 @@ struct Camera {
   Vec3 pos{0,7.3f,-80};
   float yaw=3.14159f,pitch=-.05f,roll=0;
   float fovY=61;  // degrees
-  float nearZ=.045f,farZ=4200;
+  float nearZ=.045f,farZ=9000;   // the ranges beyond the valley, as blue silhouettes
 };
 
 struct Frame {

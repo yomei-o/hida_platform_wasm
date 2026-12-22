@@ -302,7 +302,7 @@ static void setupEra(Era& e) {
     e.fog={.58f,.68f,.84f};e.fogDensity=.0003f;e.exposure=.95f;e.grade=0;e.skyGain=1.45f;
     // The backdrop as bright as the light it gives (skyGain), and bluer: in
     // the photo the sky is a clear pale blue, brighter than the white walls.
-    e.skyView=1.45f;e.skySat=1.35f;e.skyPolar=.5f;
+    e.skyView=1.45f;e.skySat=1.35f;e.skyPolar=.5f;e.cloudContrast=.8f;
     e.groundAlbedo=.24f;e.indoor={.3f,.29f,.26f};e.lampsOn=false;
     e.glow={.22f,.2f,.17f};e.hazeDist=2200;e.bloom=.08f;e.sat=1.1f;e.contrast=1.06f;
     e.agx=true;e.autoExposure=true;e.aeBias=.5f;

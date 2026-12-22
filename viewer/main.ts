@@ -36,6 +36,10 @@ function skyTexture(b:ArrayBuffer,sat=1,polar=0,sunU=0,sunEl=0){
       const blue=Math.min(1,Math.max(0,(bl-r)/(bl+1e-4)*2.5))
       let eh=Math.min(1,Math.max(0,Math.sin(el)/.3));eh=eh*eh*(3-2*eh)
       const k=1-polar*(1-ca*ca)*blue*eh;r*=k;g*=k;bl*=k
+      // Cloud relief (WASM cloudContrast .8): lit tops up, grey bases down.
+      const lc=Math.max(1e-3,r*.2126+g*.7152+bl*.0722)
+      const kc=1+(Math.min(1.6,Math.max(.55,Math.pow(lc/1.1,.8)))-1)*(1-blue)*eh
+      r*=kc;g*=kc;bl*=kc
     }
     r=l+(r-l)*sat;g=l+(g-l)*sat;bl=l+(bl-l)*sat
     // The backdrop clips the panorama's sun (it stands higher than our light).

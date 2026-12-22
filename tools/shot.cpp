@@ -22,7 +22,7 @@ static std::vector<uint8_t> readFile(const std::string& p) {
 static const char* skyFile(const std::string& era,float& u){
   if(era=="dusk"){u=.60034f;return "sky_sunrise.bin";}
   if(era=="snow"){u=.5f;return "sky_overcast.bin";}
-  u=.595f;return "sky_summer.bin";
+  u=.595f;return "data/sky_summer_2k.bin";   // the 2k one: the backdrop is magnified a lot
 }
 
 int main(int argc,char** argv) {

@@ -26,7 +26,7 @@ const params=new URLSearchParams(location.search)
 const ERAS=['day']
 const LABELS:Record<string,string>={day:'初夏の昼'}
 // Which panorama each era uses, and where its sun sits in it (tools/shot.cpp).
-const SKIES:Record<string,[string,number]>={day:['sky_summer.bin',.595],dusk:['sky_sunrise.bin',.60034],snow:['sky_overcast.bin',.5]}
+const SKIES:Record<string,[string,number]>={day:['data/sky_summer_2k.bin',.595],dusk:['sky_sunrise.bin',.60034],snow:['sky_overcast.bin',.5]}
 const startEra=ERAS.includes(params.get('t')??'')?params.get('t')!:'day'
 const status=$('status'),bar=$('bar') as HTMLElement
 let eraNames:string[]=[]

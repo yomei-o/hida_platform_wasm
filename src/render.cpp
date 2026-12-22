@@ -554,6 +554,12 @@ void drawBand(const View& V,Frame& f,int y0,int y1,DrawStats& st,long long* coun
         float blue=std::clamp((v.z-v.x)/(v.z+1e-4f)*2.5f,0.f,1.f);
         float eh=std::clamp(ray.y/.3f,0.f,1.f);eh=eh*eh*(3-2*eh);
         v=v*(1-e.skyPolar*pol*blue*eh);
+        // Cloud relief: sunlit tops brighter, the grey bases darker.
+        if(e.cloudContrast>0){
+          float l=v.x*.2126f+v.y*.7152f+v.z*.0722f;
+          float k=std::clamp(std::pow(std::max(l,1e-3f)/1.1f,e.cloudContrast),.55f,1.6f);
+          v=v*(1+(k-1)*(1-blue)*eh);
+        }
       }
       grid[(size_t)(gy-gy0)*gw+gx]=v;
     }

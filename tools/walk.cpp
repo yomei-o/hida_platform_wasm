@@ -19,7 +19,7 @@ int main(int argc,char** argv){
   auto onEras=[](Scene& sc,void* u){
     const std::string& d=*(std::string*)u;
     for(auto& e:sc.eras){
-      const char* f=e.name=="dusk"?"/sky_sunrise.bin":e.name=="snow"?"/sky_overcast.bin":"/sky_summer.bin";
+      const char* f=e.name=="dusk"?"/sky_sunrise.bin":e.name=="snow"?"/sky_overcast.bin":"/data/sky_summer_2k.bin";
       auto sk=readFile(d+f);loadSky(sk.data(),sk.size(),e.sky);
     }
   };
