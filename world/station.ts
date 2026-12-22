@@ -38,7 +38,7 @@ function platform(g:T.Group,v0:number,v1:number,u0:number,u1:number,edges:number
   span(g,side,v0,0,u0,v1,PLAT-.1,u1,2)
   const lip=.1
   const a=edges.includes(v0)?v0-lip:v0,b=edges.includes(v1)?v1+lip:v1
-  box(g,top,(a+b)/2,PLAT-.05,(u0+u1)/2,b-a,.1,u1-u0,{tile:2,step:1.6})
+  box(g,top,(a+b)/2,PLAT-.05,(u0+u1)/2,b-a,.1,u1-u0,{tile:5.5,step:1.6})   // large tile: the repairs must not repeat visibly
   const white=mat(0xd9d6cd,{rough:.85}),yellow=mat(0xd9ad25,{rough:.8})   // worn paint: no glare
   for(const e of edges){
     const s=e===v0?1:-1,ex=e===v0?a:b
@@ -313,6 +313,21 @@ export function buildStation(season:Season,withTrain=true){
   // The grassy bank and its fence beyond track 3; poles along the line.
   const grass=weeds(true)
   box(g,grass,T3+5.5,.25,0,5,.5,840,{tile:3,step:4})
+  // Shrubs and young trees along the bank (the photo has a green hedge
+  // there), clumps of rounded mounds in two greens, with gaps.
+  {
+    const r=random(611)
+    const gm=[mat(0x223819,{rough:.95,organic:true}),mat(0x2c4720,{rough:.95,organic:true}),mat(0x385324,{rough:.95,organic:true})]
+    const geo=new T.IcosahedronGeometry(1,1)
+    for(let u=-160;u<90;u+=2.2+r()*3){
+      if(r()<.25)continue
+      const v=T3+4.2+r()*2.6,n=2+Math.floor(r()*3),big=r()<.15?2.2:1
+      for(let k=0;k<n;k++){
+        const rad=(.5+r()*.6)*big,m=new T.Mesh(geo,gm[Math.floor(r()*3)])
+        m.position.set(v+(r()-.5)*1.2,.5+rad*.55,u+(r()-.5)*1.8);m.scale.set(rad,rad*(.7+r()*.3),rad);g.add(m)
+      }
+    }
+  }
   for(let u=-400;u<=400;u+=3)box(g,fm,T3+3.2,.8,u,.05,1.2,.05)
   box(g,fm,T3+3.2,1.35,0,.05,.05,800)
   const pole=concrete('#a29f98',false)

@@ -974,7 +974,7 @@ static void sunHaze(const Era& e,Frame& f){
         float q=f.depth[i];
         float dist=q>0?1/q:4000;
         float amt=1-std::exp(-dist/e.hazeDist);
-        if(q<=0)amt*=.55f;
+        if(q<=0)amt*=.3f;   // the backdrop already has its own haze
         // Less haze looking up: the air thins.
         amt*=1-.6f*std::max(0.f,d.y);
         float* o=&f.color[i*3];

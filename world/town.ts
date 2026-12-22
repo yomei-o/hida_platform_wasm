@@ -6,6 +6,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Ground } from './ground'
 import { toTrack } from './frame'
+import { paintPatina } from '../scene/kit'
 
 type Bld={c:number,g:[number,number][][]}
 function rand(seed:number){return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)}
@@ -47,6 +48,8 @@ function facadeTexture(){
   for(let f=0;f<2;f++){g.fillStyle='rgba(60,50,40,.35)';g.fillRect(0,f*128+120,256,5)}
   g.fillStyle='rgba(40,35,30,.25)';g.fillRect(0,236,256,20)
   for(let i=0;i<3000;i++){g.fillStyle=`rgba(0,0,0,${r()*.05})`;g.fillRect(r()*256,r()*256,2,2)}
+  // Weather: rain streaks under the eaves, damp and dirt (walls were flat paint).
+  paintPatina(g,256,256,{streaks:.8,stains:1,cracks:.3,seed:23})
   const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8
   return t
 }
@@ -66,6 +69,7 @@ function timberTexture(){
   // Windows.
   for(const [x,y] of [[16,30],[80,30],[16,160],[208,30]]){g.fillStyle='#2b2f31';g.fillRect(x,y,40,52);g.fillStyle='#3a2a1e';g.fillRect(x+18,y,3,52);g.fillRect(x,y+24,40,3)}
   g.fillStyle='rgba(40,30,20,.35)';g.fillRect(0,236,256,20)
+  paintPatina(g,256,256,{streaks:.8,stains:1,cracks:.3,seed:29})
   const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8
   return t
 }
