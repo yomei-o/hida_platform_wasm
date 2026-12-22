@@ -208,7 +208,8 @@ const at=(geo:T.BufferGeometry,x:number,y:number,z:number,sx=1,sy=1,sz=1,ry=0,rz
 
 // Leafy clump: many small tufts in a ragged mound, darker inside, gaps between them.
 function leafy(out:T.BufferGeometry[][],r:()=>number,x:number,y:number,z:number,w:number,h:number,d:number){
-  const tuft=new T.IcosahedronGeometry(1,0)   // 20 faces: small enough that facets do not show
+  const tuft=new T.IcosahedronGeometry(1,0)   // 20 faces, with round normals so facets do not show
+  {const p=tuft.attributes.position,nn=tuft.attributes.normal;for(let i=0;i<p.count;i++){const v=new T.Vector3(p.getX(i),p.getY(i),p.getZ(i)).normalize();nn.setXYZ(i,v.x,v.y,v.z)}}
   const n=Math.round(6+w*d*h*5)
   for(let k=0;k<n;k++){
     // points in an ellipsoid, biased outward and up (the crown), a few hanging low
@@ -273,7 +274,7 @@ function lineside(g:T.Group){
     box(g,steel,v,.2+h,u,w+.08,.05,.62)
   }
   // Cable trough beside track 3: concrete lids, 1 m each, a little out of line.
-  const lid=concrete('#77726a',false),tg:T.BufferGeometry[]=[]
+  const lid=mat(0x6a655d,{rough:.9}),tg:T.BufferGeometry[]=[]
   for(let u=-240;u<140;u+=1){
     if(r()<.03)continue
     tg.push(at(box1,T3+1.85+(r()-.5)*.03,.06+(r()-.5)*.02,u+.5,.32,.12,.97,(r()-.5)*.02,(r()-.5)*.03))
@@ -284,6 +285,7 @@ function lineside(g:T.Group){
   for(const u of [-140,-96,-40,60,110]){box(g,steel,T3+2.3,.7,u,.06,1.4,.06);box(g,white,T3+2.3,1.35,u,.04,.35,.45)}
   // Weeds: low tufts along the ballast shoulders and the bank's foot.
   const wd:T.BufferGeometry[][]=[[],[],[],[]],tuft=new T.IcosahedronGeometry(1,0)
+  {const p=tuft.attributes.position,nn=tuft.attributes.normal;for(let i=0;i<p.count;i++){const v=new T.Vector3(p.getX(i),p.getY(i),p.getZ(i)).normalize();nn.setXYZ(i,v.x,v.y,v.z)}}
   for(let i=0;i<900;i++){
     const u=-200+r()*320,band=r()
     const v=band<.35?T3+1.6+r()*.6:band<.6?T1-1.9-r()*.3:T3+3.0+r()*.6

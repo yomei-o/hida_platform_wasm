@@ -95,7 +95,7 @@ function roofTexture(){
 
 export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:number)=>boolean){
   const r=rand(1934)
-  const walls:T.BufferGeometry[]=[],timber:T.BufferGeometry[]=[],roofs:T.BufferGeometry[]=[],flat:T.BufferGeometry[]=[]
+  const walls:T.BufferGeometry[]=[],timber:T.BufferGeometry[]=[],roofs:T.BufferGeometry[]=[],flat:T.BufferGeometry[]=[],details:T.BufferGeometry[]=[]
   const col=new T.Color()
   const paint=(g:T.BufferGeometry,hex:number,jit:number)=>{
     col.setHex(hex);if(jit>0)col.multiplyScalar(1-jit/2+r()*jit)   // jit 0: no draw from r()
@@ -172,6 +172,24 @@ export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:
         pent.deleteAttribute('uv');pent.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(pent.attributes.position.count*2),2))
         roofs.push(paint(pent,rc,0))
       }
+      // Near the station: gutters along both eaves, downpipes, an air-conditioner unit or two
+      // (the small things that make a house read as lived in). By position, not r().
+      if(Math.hypot(rect.cx,rect.cz)<220){
+        const hs=(k:number)=>Math.abs(Math.sin(rect.cx*(12.99+k)+rect.cz*(78.23-k))*43758.55)%1
+        const rot=-(rect.a+(long?0:Math.PI/2))
+        const put=(g:T.BufferGeometry,x:number,y:number,z:number,hex:number)=>{
+          g.translate(x,y,z);g.rotateY(rot);g.translate(rect.cx,0,rect.cz)
+          g.deleteAttribute('uv');g.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count*2),2))
+          details.push(paint(g,hex,0))
+        }
+        const gut=hs(1)<.5?0x3c3f41:0x8a8478,wallZ=S-.5
+        for(const sd of [-1,1]){
+          put(new T.BoxGeometry(2*L,.11,.13),0,top-.1,sd*(S+.03),gut)
+          put(new T.BoxGeometry(.08,top-y0+.2,.08),(hs(2+sd)<.5?-1:1)*(L-.7),(top+y0)/2-.15,sd*(wallZ+.07),gut)
+          if(hs(4+sd)<.6)put(new T.BoxGeometry(.8,.56,.28),(hs(6+sd)-.5)*(L-1.2),y0+.05,sd*(wallZ+.16),0xd8d6cf)
+          if(h>5&&hs(8+sd)<.35)put(new T.BoxGeometry(.75,.5,.26),(hs(9+sd)-.5)*(L-1),y0+3.3,sd*(wallZ+.15),0xcfcdc6)
+        }
+      }
     }else{
       // Flat roof: a slab and a parapet look (the wall top), grey.
       const fg=new T.ShapeGeometry(shape);fg.rotateX(-Math.PI/2);fg.translate(0,y0-.3+h+.01,0)
@@ -183,7 +201,8 @@ export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:
   const roofM=new T.MeshStandardMaterial({vertexColors:true,map:roofTexture(),roughness:.6,metalness:.15})
   const flatM=new T.MeshStandardMaterial({vertexColors:true,roughness:.9})
   const timberM=new T.MeshStandardMaterial({vertexColors:true,map:timberTexture(),roughness:.85})
-  for(const [list,m] of [[walls,wallM],[timber,timberM],[roofs,roofM],[flat,flatM]] as [T.BufferGeometry[],T.Material][]){
+  const detM=new T.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:.2})
+  for(const [list,m] of [[walls,wallM],[timber,timberM],[roofs,roofM],[flat,flatM],[details,detM]] as [T.BufferGeometry[],T.Material][]){
     // Merge in chunks so frustum culling still helps.
     for(let i=0;i<list.length;i+=400){
       const g=mergeGeometries(list.slice(i,i+400).map(x=>{if(!x.index)return x;return x.toNonIndexed()}),false)
