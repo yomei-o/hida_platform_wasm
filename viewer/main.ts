@@ -150,7 +150,7 @@ async function main(){
   }
   world.traverse(o=>{if(o instanceof T.Mesh){o.receiveShadow=true;o.castShadow=o.castShadow||!(o.material as any).map?.name?.startsWith('photo')}})
 
-  const camera=new T.PerspectiveCamera(Number(params.get('fov')??(params.get('view')==='photo'||!params.get('view')?31:46)),innerWidth/innerHeight,.1,12000)
+  const camera=new T.PerspectiveCamera(Number(params.get('fov')??(params.get('view')==='photo'||!params.get('view')?PHOTO_VIEW.fov:46)),innerWidth/innerHeight,.1,12000)
   const views:Record<string,{u:number,v:number,y:number,yaw:number,pitch:number}>={
     // From the public footbridge over the middle of the yard, down the line.
     photo:PHOTO_VIEW,

@@ -106,6 +106,8 @@ struct CloudField{
       // a clearer sky overhead, the cumulus banked toward the horizon (the photo: blue above)
       float r=std::sqrt(x*x+z*z);
       c-=.12f*(1-sstep(1500,7000,r));
+      // thinner far away: the decks beyond ~40 km only made grey stripes along the horizon
+      c-=.14f*sstep(25000,60000,r);
       float t=std::max(0.f,(c-cov)/(1-cov));
       float* m=&map[((size_t)j*N+i)*2];
       m[0]=std::min(1.f,t*1.3f);
@@ -203,7 +205,7 @@ int main(int argc,char** argv){
     float span=tOut-tIn;int n=std::clamp((int)(span/20),48,600);float dt=span/n;
     // no per-pixel jitter: the layer is magnified on screen, noise would show as blocks
     float jit=.5f;(void)seed;
-    float haze=1-std::exp(-tIn/110000.f);
+    float haze=1-std::exp(-tIn/75000.f);
     V3 cu;float Tc=1;
     for(int i=0;i<n&&Tc>.01f;i++){
       float t=tIn+(i+jit)*dt;

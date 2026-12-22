@@ -1,12 +1,12 @@
 // The station in the track frame (local x = v across, local z = u along).
 // Positions from GSI / OSM (see frame.ts); looks from photos of the station.
 import * as T from 'three'
-import { recordFlipped, box, span, mat, concrete, weeds, canvasMat, siding, plaster, checker, random, walkedAsphalt, paintedSteel, FONT, type Season } from '../scene/kit'
+import { recordFlipped, box, span, gable, mat, concrete, weeds, canvasMat, siding, plaster, checker, random, walkedAsphalt, paintedSteel, FONT, type Season } from '../scene/kit'
 import { buildBuilding } from '../scene/building'
 import { buildTrain } from '../scene/train'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { BLD as OLD_BLD } from '../scene/layout'
-import { trackGroup, T1, T2, T3, P1, ISL, RAIL, PLAT, BLD, FB_U, NB, DECK } from './frame'
+import { toWorld, trackGroup, T1, T2, T3, P1, ISL, RAIL, PLAT, BLD, FB_U, NB, DECK } from './frame'
 
 const shadows=(g:T.Object3D)=>g.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=true;o.receiveShadow=true}})
 
@@ -40,11 +40,11 @@ function platform(g:T.Group,v0:number,v1:number,u0:number,u1:number,edges:number
   const lip=.1
   const a=edges.includes(v0)?v0-lip:v0,b=edges.includes(v1)?v1+lip:v1
   box(g,top,(a+b)/2,PLAT-.05,(u0+u1)/2,b-a,.1,u1-u0,{tile:5.5,step:1.6})   // large tile: the repairs must not repeat visibly
-  const white=mat(0xc4c0b6,{rough:.9}),yellow=mat(0xd9ad25,{rough:.8})   // worn paint: no glare
+  const white=mat(0xc4c0b6,{rough:.9}),yellow=mat(0xb39a45,{rough:.85})   // worn paint and dull tiles, as the photo
   for(const e of edges){
     const s=e===v0?1:-1,ex=e===v0?a:b
     box(g,white,ex+s*.12,PLAT+.004,(u0+u1)/2,.24,.01,u1-u0,{step:4})
-    box(g,yellow,ex+s*.9,PLAT+.007,(u0+u1)/2,.3,.012,u1-u0,{step:4})
+    box(g,yellow,ex+s*.85,PLAT+.007,(u0+u1)/2,.22,.012,u1-u0,{step:4})
   }
 }
 
@@ -210,14 +210,14 @@ const at=(geo:T.BufferGeometry,x:number,y:number,z:number,sx=1,sy=1,sz=1,ry=0,rz
 function leafy(out:T.BufferGeometry[][],r:()=>number,x:number,y:number,z:number,w:number,h:number,d:number){
   const tuft=new T.IcosahedronGeometry(1,0)   // 20 faces, with round normals so facets do not show
   {const p=tuft.attributes.position,nn=tuft.attributes.normal;for(let i=0;i<p.count;i++){const v=new T.Vector3(p.getX(i),p.getY(i),p.getZ(i)).normalize();nn.setXYZ(i,v.x,v.y,v.z)}}
-  const n=Math.round(6+w*d*h*5)
+  const n=Math.round(10+w*d*h*9)
   for(let k=0;k<n;k++){
     // points in an ellipsoid, biased outward and up (the crown), a few hanging low
     const a=r()*6.283,b=Math.acos(1-r()*1.6),rr=.55+.45*Math.sqrt(r())
     const px=Math.sin(b)*Math.cos(a)*rr,py=Math.cos(b)*rr,pz=Math.sin(b)*Math.sin(a)*rr
-    const s=(.16+r()*.22)*Math.min(w,d,1.6)
+    const s=(.1+r()*.17)*Math.min(w,d,1.6)
     const shade=py<.3?0:py<.7?1:2   // interior / middle / sunlit crown
-    out[Math.min(3,shade+(r()<.25?1:0))].push(at(tuft,x+px*w*.5,y+py*h,z+pz*d*.5,s*(1+r()*.5),s*(.7+r()*.4),s*(1+r()*.5),r()*3))
+    out[Math.min(3,shade+(r()<.25?1:0))].push(at(tuft,x+px*w*.5,y+py*h,z+pz*d*.5,s*(.7+r()*.9),s*(.5+r()*.6),s*(.7+r()*.9),r()*3,(r()-.5)*.8,(r()-.5)*.8))
   }
 }
 
@@ -295,7 +295,7 @@ function lineside(g:T.Group){
   // A ragged hedge of leafy clumps on the bank, with gaps; now and then a young tree.
   const hedge:T.BufferGeometry[][]=[[],[],[],[]]
   for(let u=-160;u<90;u+=1.6+r()*2.4){
-    if(r()<.2)continue
+    if(r()<.2||(u>-64&&u<-45))continue   // (the white building, leftside)
     const tree=r()<.06
     leafy(hedge,r,T3+4.6+r()*2,.5,u,tree?2.6+r()*1.2:1.2+r()*1.2,tree?3+r()*1.5:.5+r()*.9,tree?2.6+r():1.3+r()*1.2)
   }
@@ -303,6 +303,57 @@ function lineside(g:T.Group){
   for(let k=0;k<4;k++){
     bunch(g,mat(greens[k],{rough:.95,organic:true}),hedge[k])
     bunch(g,mat([0x34421f,0x4a5a2a,0x5c6a30,0x6f7a3a][k],{rough:.95,organic:true}),wd[k])
+  }
+}
+
+// The left foreground of the photo from the footbridge: a white two-storey building with its
+// grey gable toward the camera, a tree before it, and cars parked on the lot behind the bank.
+function leftside(g:T.Group,ground:{height:(x:number,z:number)=>number}){
+  const hAt=(u:number,v:number)=>{const w=toWorld(u,v);return ground.height(w.x,w.z)}
+  const r=random(4242)
+  const u0=-62,u1=-47,v0=26.5,v1=36.5,y=Math.min(hAt(u0,v0),hAt(u1,v1),hAt(u0,v1),hAt(u1,v0))
+  const wall=plaster('#eeeae0'),dark=mat(0x2a2e31,{rough:.15,metal:.4}),trim=mat(0x55504a,{rough:.6})
+  const eave=y+6.6
+  span(g,wall,v0,y-1.2,u0,v1,eave,u1,1.5)
+  gable(g,siding('#4a4d4f',10,{roof:true}),(v0+v1)/2,eave,(u0+u1)/2,v1-v0+1.2,u1-u0+1.2,2.6,{under:wall,overhang:.6})
+  // a darker plinth, windows on the track side and on the gable end facing the camera
+  box(g,mat(0x7d7a74,{rough:.9}),(v0+v1)/2,y+.35,(u0+u1)/2,v1-v0+.06,.7,u1-u0+.06)
+  for(const fy of [1.1,3.9])for(let u=u0+1.2;u<u1-1;u+=2.6){
+    box(g,dark,v0-.02,y+fy+.65,u+.6,.03,1.3,1.2);box(g,trim,v0-.06,y+fy-.02,u+.6,.1,.06,1.35)
+  }
+  for(const fy of [1.1,3.9])for(const v of [v0+2.2,v1-2.2]){box(g,dark,v,y+fy+.65,u0-.02,1.3,1.3,.03);box(g,trim,v,y+fy-.02,u0-.06,1.45,.06,.1)}
+  box(g,mat(0x3c3f41,{rough:.5,metal:.3}),v0-.55,eave-.05,(u0+u1)/2,.14,.12,u1-u0+1.2)   // gutter
+  for(const u of [u0+.3,u1-.3])box(g,mat(0x3c3f41,{rough:.5,metal:.3}),v0-.5,y+3.2,u,.08,6.6,.08)
+  // the tree before it, on the bank
+  {
+    const out:T.BufferGeometry[][]=[[],[],[],[]],tv=24.6,tu=-64.5,ty=hAt(tu,tv)
+    const trunk=mat(0x4a3a2e,{rough:.9})
+    box(g,trunk,tv,ty+1.4,tu,.25,2.8,.25,{rz:.05})
+    leafy(out,r,tv,ty+1.8,tu,4.2,4.2,4)
+    const greens=[0x1c2e16,0x26401c,0x355626,0x47692e]
+    for(let k=0;k<4;k++)bunch(g,mat(greens[k],{rough:.95,organic:true}),out[k])
+  }
+  // cars on the lot behind the bank (in rows, a few gaps, the colours of Japanese cars)
+  const cols=[0xf2f2f0,0xe8e8e6,0x9ea3a8,0x2b2d30,0x6b7178,0x7a2a26,0x2f4a6a,0xd8d0bc]
+  // the lot itself: worn dark asphalt (the aerial photo left a pale blank there)
+  {
+    const lot=walkedAsphalt('#6a665f'),pv0=28.5,pv1=60,pu0=-80,pu1=80
+    const geo=new T.PlaneGeometry(pv1-pv0,pu1-pu0,14,23);geo.rotateX(-Math.PI/2)
+    const p=geo.attributes.position,uv=geo.attributes.uv
+    for(let i=0;i<p.count;i++){
+      const u=(pu0+pu1)/2+p.getZ(i),v=(pv0+pv1)/2+p.getX(i)
+      p.setXYZ(i,v,hAt(u,v)+.04,u);uv.setXY(i,v/5,u/5)
+    }
+    geo.computeVertexNormals()
+    g.add(new T.Mesh(geo,lot))
+  }
+  for(let row=0;row<3;row++)for(let i=0;i<12;i++){
+    if(r()<.3)continue
+    const v=36+row*7,u=-42+i*2.6+(r()-.5)*.3,yy=hAt(u,v)
+    const c=mat(cols[Math.floor(r()*cols.length)],{rough:.3,metal:.5}),glass=mat(0x1d2328,{rough:.1,metal:.5})
+    box(g,c,v,yy+.55,u,4.2,.7,1.7,{ry:Math.PI/2+(r()-.5)*.08})
+    box(g,glass,v,yy+1.15,u-.2,2.2,.55,1.55,{ry:Math.PI/2})
+    box(g,c,v,yy+1.45,u-.2,2.0,.06,1.5,{ry:Math.PI/2})
   }
 }
 
@@ -384,7 +435,7 @@ function clutter(g:T.Group){
   signal(P1.v1+.6,P1.u1+8);signal(ISL.v0-.6,ISL.u1+8)
 }
 
-export function buildStation(season:Season,withTrain=true){
+export function buildStation(season:Season,withTrain=true,ground?:{height:(x:number,z:number)=>number}){
   const g=trackGroup()
   // Trackbed: dark gravel from the platform 1 wall to the bank beyond track 3.
   const gravel=mat(0x8f735e,{map:'ballast_light',rough:.95})
@@ -401,7 +452,7 @@ export function buildStation(season:Season,withTrain=true){
   for(const u of [P1.u0+.2,P1.u0+6])box(g,rail,(P1.v0+P1.v1)/2,PLAT+1.0,u,P1.v1-P1.v0-.3,.05,.05)
   for(const [v,u] of [[P1.v0+.2,P1.u0+.2],[P1.v1-.2,P1.u0+.2],[P1.v0+.2,P1.u0+6],[P1.v1-.2,P1.u0+6]])box(g,rail,v,PLAT+.5,u,.06,1,.06)
   // Canopies (GSI open-sided structures): over platform 1, a short one on the island.
-  const roof=siding('#5e6a6a',10,{roof:true}),green=siding('#4f7a62',10,{roof:true})
+  const roof=siding('#5e6a6a',10,{roof:true}),green=siding('#56766a',10,{roof:true})
   canopy(g,P1.v0,P1.v1+.2,BLD.u0,21,[P1.v0+.8],PLAT+3.1,roof)
   canopy(g,ISL.v0+.3,ISL.v1-.3,0,22,[(ISL.v0+ISL.v1)/2],PLAT+3.0,green)
   // A waiting shelter on the island under the canopy.
@@ -428,6 +479,7 @@ export function buildStation(season:Season,withTrain=true){
   for(let u=-400;u<=400;u+=3)box(g,fm,T3+3.2,.8,u,.05,1.2,.05)
   box(g,fm,T3+3.2,1.35,0,.05,.05,800)
   lineside(g)
+  if(ground)leftside(g,ground)
   stationBridge(g)
   publicBridge(g)
   clutter(g)

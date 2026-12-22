@@ -23,11 +23,12 @@ export function skip(x:number,z:number){
   if(u>BLD.u0-14&&u<30&&v>-10&&v<P1.v0)return true
   if(Math.abs(u-NB.u)<14&&v>-8&&v<70)return true
   if(u>NB.u-12&&u<NB.u+32&&v>-8&&v<0)return true
+  if(u>-68&&u<-40&&v>24&&v<42)return true   // the white building left of the line (world/station.ts leftside)
   return false
 }
 
 // The view from the public footbridge down the line (the famous photo).
-export const PHOTO_VIEW={u:NB.u+1.05,v:(T1+T2)/2+.3,y:DECK+1.62,yaw:-.01,pitch:-.115,fov:31}
+export const PHOTO_VIEW={u:NB.u+1.05,v:(T1+T2)/2+.3,y:DECK+1.62,yaw:-.01,pitch:-.115,fov:35}
 
 export async function loadWorld(io:IO,step:(s:string)=>void|Promise<void>=()=>{},opts:{normals?:boolean,detail?:number}={}){
   const [nearB,farB,town,nearP,farP]=await Promise.all([
@@ -45,7 +46,7 @@ export async function loadWorld(io:IO,step:(s:string)=>void|Promise<void>=()=>{}
   const raw=nearP.getContext('2d')!.getImageData(0,0,nearP.width,nearP.height)
   world.add(buildTrees(raw,640,ground,skip))
   await step('town')
-  world.add(buildStation('summer',false))
+  world.add(buildStation('summer',false,ground))
   buildWalkways(ground)
   record(false)
   await step('station')
