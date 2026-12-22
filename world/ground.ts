@@ -88,7 +88,7 @@ export function processPhoto(src:CanvasImageSource&{width:number,height:number},
   ctx.drawImage(src as CanvasImageSource,0,0)
   const im=ctx.getImageData(0,0,W,H),d=im.data
   const L=new Float32Array(256);for(let i=0;i<256;i++)L[i]=lin(i)
-  const deep=[.018,.036,.020],mid=[.045,.080,.032],young=[.11,.17,.05]
+  const deep=[.010,.030,.010],mid=[.028,.074,.018],young=[.07,.16,.025]
   for(let j=0;j<H;j++){
     const z=-half+(j+.5)/H*2*half
     for(let i=0;i<W;i++){

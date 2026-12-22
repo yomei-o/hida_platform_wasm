@@ -90,7 +90,7 @@ async function main(){
   Object.assign(sun.shadow.camera,{left:-S,right:S,top:S,bottom:-S,near:1,far:900})
   sun.shadow.bias=-.0005;sun.shadow.normalBias=.08
   scene.add(sun,sun.target)
-  scene.fog=new T.FogExp2(0xa3b9d6,.00028)   // aerial perspective on the ridges
+  scene.fog=new T.FogExp2(0xa0b8d6,.00019)   // aerial perspective on the ridges
 
   scene.add(world,train)
   if(params.get('gi')!=='0'){
@@ -134,7 +134,7 @@ async function main(){
   gtao.updateGtaoMaterial({radius:1.2,distanceExponent:1.4,thickness:1.2,scale:1.0,samples:16})
   gtao.blendIntensity=.9
   if(params.get('ao')!=='0')composer.addPass(gtao)
-  composer.addPass(new UnrealBloomPass(new T.Vector2(innerWidth,innerHeight),.18,.6,.92))
+  composer.addPass(new UnrealBloomPass(new T.Vector2(innerWidth,innerHeight),.14,.6,1.05))
   composer.addPass(new OutputPass())
   composer.addPass(new SMAAPass())
 

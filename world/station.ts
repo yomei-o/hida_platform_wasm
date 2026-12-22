@@ -34,12 +34,12 @@ function track(g:T.Group,v:number,u0:number,u1:number){
 
 function platform(g:T.Group,v0:number,v1:number,u0:number,u1:number,edges:number[]){
   // Platform tops are dark asphalt in the photos, with concrete edges.
-  const top=walkedAsphalt('#b8ad9c'),side=concrete('#8e8a83')
+  const top=walkedAsphalt('#d2c8b6'),side=concrete('#8e8a83')
   span(g,side,v0,0,u0,v1,PLAT-.1,u1,2)
   const lip=.1
   const a=edges.includes(v0)?v0-lip:v0,b=edges.includes(v1)?v1+lip:v1
   box(g,top,(a+b)/2,PLAT-.05,(u0+u1)/2,b-a,.1,u1-u0,{tile:5.5,step:1.6})   // large tile: the repairs must not repeat visibly
-  const white=mat(0xd9d6cd,{rough:.85}),yellow=mat(0xd9ad25,{rough:.8})   // worn paint: no glare
+  const white=mat(0xc4c0b6,{rough:.9}),yellow=mat(0xd9ad25,{rough:.8})   // worn paint: no glare
   for(const e of edges){
     const s=e===v0?1:-1,ex=e===v0?a:b
     box(g,white,ex+s*.12,PLAT+.004,(u0+u1)/2,.24,.01,u1-u0,{step:4})
