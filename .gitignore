@@ -1,0 +1,5 @@
+bake/node_modules/
+bake/.cache/
+.cache/
+build/native/
+.DS_Store

@@ -1,0 +1,188 @@
+// hida_platform_wasm — software renderer for Hida-Furukawa Station.
+// The scene is built in TypeScript (scene/) with three.js and arrives as one
+// TKPS buffer (bake/export.ts). Nothing here needs a GPU.
+// The rasterizer comes from yomei-o/tokyo_platform_wasm (MIT).
+#pragma once
+#include <cmath>
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <vector>
+
+namespace tp {
+
+struct Vec3 {
+  float x=0,y=0,z=0;
+  Vec3() {}
+  Vec3(float a,float b,float c):x(a),y(b),z(c) {}
+  Vec3 operator+(Vec3 o) const { return {x+o.x,y+o.y,z+o.z}; }
+  Vec3 operator-(Vec3 o) const { return {x-o.x,y-o.y,z-o.z}; }
+  Vec3 operator*(float s) const { return {x*s,y*s,z*s}; }
+  Vec3 operator*(Vec3 o) const { return {x*o.x,y*o.y,z*o.z}; }
+};
+inline float dot(Vec3 a,Vec3 b) { return a.x*b.x+a.y*b.y+a.z*b.z; }
+inline Vec3 cross(Vec3 a,Vec3 b) { return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x}; }
+Vec3 normalize(Vec3 v);
+
+inline uint16_t octEncode(Vec3 n) {
+  float s=std::fabs(n.x)+std::fabs(n.y)+std::fabs(n.z);
+  float x=n.x/s,y=n.y/s;
+  if(n.z<0){float ox=x;x=(1-std::fabs(y))*(ox>=0?1:-1);y=(1-std::fabs(ox))*(y>=0?1:-1);}
+  int qx=(int)std::lround((x*.5f+.5f)*255),qy=(int)std::lround((y*.5f+.5f)*255);
+  return (uint16_t)(qx|(qy<<8));
+}
+inline Vec3 octDecode(uint16_t e) {
+  float x=(e&255)/255.f*2-1,y=(e>>8)/255.f*2-1;
+  float z=1-std::fabs(x)-std::fabs(y);
+  if(z<0){float ox=x;x=(1-std::fabs(y))*(ox>=0?1:-1);y=(1-std::fabs(ox))*(y>=0?1:-1);}
+  float l=std::sqrt(x*x+y*y+z*z);
+  return {x/l,y/l,z/l};
+}
+
+// Texture: RGBA8, row 0 = top of the image, with a full mip chain.
+struct Texture {
+  int w=0,h=0;
+  bool repeatS=false,repeatT=false,srgb=true,flipY=true;
+  std::string name;
+  std::vector<std::vector<uint32_t>> mips;  // mips[0] is w*h
+  std::vector<int> mw,mh;
+  bool hasAlpha=false;
+  void buildMips();
+};
+
+enum MatFlags : uint32_t {
+  M_TRANSPARENT=1, M_DOUBLE=2, M_BACK=4, M_VCOLOR=8, M_BASIC=16, M_NODEPTHWRITE=32, M_ADDITIVE=64
+};
+
+struct Material {
+  Vec3 color{1,1,1},emissive{0,0,0};
+  int map=-1,emap=-1,amap=-1;
+  float rough=1,metal=0,opacity=1,alphaTest=0;
+  uint32_t flags=0;
+  std::string info,finish;
+  bool organic=false;
+  bool thin=false;     // grass: thinned with distance
+  bool indoor=false;   // lit by the room lights as well as the sky
+  bool cutout() const { return alphaTest>0; }
+  bool blend() const { return (flags&M_TRANSPARENT)!=0; }
+};
+
+// Run-time vertex: everything static about lighting is folded in at load.
+struct Vtx {
+  float x,y,z;
+  float u,v;
+  uint16_t amb[3];   // indirect light * albedo, fixed point 1/2048
+  uint16_t dir[3];   // sun irradiance * albedo / pi (before shadow), 1/2048
+  uint16_t em;       // emissive gain, 1/2048
+  uint16_t nrm;      // octahedral normal, 8+8 bits (shadow normal offset)
+};
+static_assert(sizeof(Vtx)==36,"Vtx layout");
+
+struct Cluster {
+  int material=0;
+  int era=0;          // index into Scene::eras
+  bool train=false;   // moves with the train
+  Vec3 bmin,bmax;
+  std::vector<Vtx> v;
+  std::vector<uint32_t> idx;
+  // Until finishScene lights the vertices: albedo rgb and normal xyz.
+  std::vector<float> pend;
+};
+
+// A box the walker cannot enter while standing on a level floor in [y0,y1].
+struct Obstacle { float x,z,w,d,y0,y1; };
+// Where the walker's feet may be: a rectangle at height y0, or a ramp (stairs)
+// from y0 at its low edge to y1 at its high edge along x (axis 0) or z (axis 1).
+// axis 0/1: y0 at x0 (z0), y1 at x1 (z1). axis -1: flat at y0.
+struct Walkway { float x0,z0,x1,z1,y0,y1;int axis; float heightAt(float x,float z) const; };
+
+struct Sky {
+  int w=0,h=0;
+  std::vector<float> rgb;
+  float uSun=.595f;  // where the sun's azimuth sits in the panorama
+  Vec3 at(Vec3 ray,Vec3 sun) const;
+};
+
+struct Shadow {
+  int w=0,h=0;
+  float m[12];            // world -> light (x,y in [0,w)x[0,h), z depth)
+  std::vector<float> depth;
+};
+
+struct Era {
+  std::string name;
+  Vec3 sun,sunPower,fog;
+  float fogDensity=.0006f,exposure=1.08f,grade=0;
+  float groundAlbedo=.2f;
+  float skyGain=1;          // scales the sky's light on surfaces (not the sky itself)
+  Vec3 indoor{0,0,0};       // room lights, added to indoor materials
+  bool lampsOn=false;
+  Sky sky;
+  Shadow shadow;
+  std::vector<int> clusters;
+};
+
+struct Scene {
+  std::vector<Texture> textures;
+  std::vector<Material> materials;
+  std::vector<Cluster> clusters;
+  std::vector<Era> eras;
+  std::vector<Obstacle> obstacles;
+  std::vector<Walkway> walkways;
+  float spawn[4]={0,0,3.14159f,0};   // x z yaw pitch
+  float train[4]={0,0,42,0};         // x, z at rest, length
+  int trainEra=-1;
+  std::string error;
+  size_t triangles=0,vertices=0;
+};
+
+// Building a scene: begin, then textures / materials / meshes in any order
+// (a mesh after its material), then finish. Skies must be set before finish:
+// the vertices are lit there, from the sky the geometry lets them see.
+void beginScene(Scene& s,const std::vector<std::string>& eraNames);
+int addTexture(Scene& s,int w,int h,uint32_t flags,const std::string& name,const uint32_t* rgba);
+int addMaterial(Scene& s,const float f[10],const int maps[3],uint32_t flags,const std::string& info);
+void addMesh(Scene& s,int era,int material,size_t nv,size_t ni,const float* pos,const float* nrm,
+             const float* uv,const float* col,const float* gain,const uint32_t* idx);
+void finishScene(Scene& s);   // shadow maps, sky visibility, vertex lighting
+
+bool loadSky(const uint8_t* data,size_t size,Sky& sky);
+// TKPS file (bake/export.ts FileSink). onEras runs after the era names are known.
+bool parseScene(const uint8_t* data,size_t size,Scene& s,void (*onEras)(Scene&,void*),void* user);
+// Orthographic depth map looking along -dir, fitted around the box [lo,hi].
+void renderDepth(const Scene& s,int era,Vec3 dir,Vec3 lo,Vec3 hi,int w,int h,Shadow& out,bool withCutouts);
+
+struct Camera {
+  Vec3 pos{0,7.3f,-80};
+  float yaw=3.14159f,pitch=-.05f,roll=0;
+  float fovY=61;  // degrees
+  float nearZ=.045f,farZ=4200;
+};
+
+struct Frame {
+  int w=0,h=0;
+  std::vector<float> color;   // linear RGB
+  std::vector<float> depth;   // 1/w, 0 = empty
+  std::vector<uint32_t> rgba; // final, for the canvas
+  // Temporal anti-aliasing: sub-pixel jitter each frame, then blend with the
+  // previous frame reprojected through the depth.
+  bool taa=true;
+  std::vector<float> history,scratch,histW;   // histW: view depth of the history, 0 = sky
+  std::vector<uint8_t> dyn,histDyn;            // pixel shows the moving train
+  int era=-1;
+  struct View { Vec3 pos,right,up,back; float fx=1,fy=1,jx=0,jy=0; bool valid=false; } cur,prev;
+  unsigned frameNo=0;
+  void resize(int W,int H);
+};
+
+struct DrawStats { int clusters=0,triangles=0,setup=0,occluded=0; double ms=0; long long pixels=0,tested=0,vertices=0; };
+
+// Render one era (the train shifted by trainDz along z when shown) into
+// f.color, then tone map into f.rgba.
+DrawStats render(const Scene& s,int era,const Camera& cam,Frame& f,float trainDz,bool train);
+void tonemap(const Scene& s,int era,Frame& f);
+void setThreads(int n);   // render / tonemap workers, including the caller
+int threadCount();
+void parallelFor(int n,const std::function<void(int)>& f);   // f(0..n-1) on the workers
+
+} // namespace tp
