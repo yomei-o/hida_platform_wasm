@@ -353,7 +353,7 @@ static void setupEra(Era& e) {
     e.skyView=1.45f;e.skySat=1.35f;e.skyPolar=.5f;e.cloudContrast=0;
     e.groundAlbedo=.24f;e.indoor={.3f,.29f,.26f};e.lampsOn=false;
     e.glow={.22f,.2f,.17f};e.hazeDist=5000;e.bloom=.08f;e.sat=1.1f;e.contrast=1.06f;
-    e.agx=true;e.autoExposure=true;e.aeBias=.5f;
+    e.agx=true;e.autoExposure=true;e.aeBias=.35f;
     e.shadowTint={.97f,.99f,1.03f};e.lightTint={1.02f,1.0f,.98f};
   }
 }

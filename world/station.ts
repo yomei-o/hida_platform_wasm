@@ -1,10 +1,9 @@
 // The station in the track frame (local x = v across, local z = u along).
 // Positions from GSI / OSM (see frame.ts); looks from photos of the station.
 import * as T from 'three'
-import { recordFlipped, paintPatina, box, span, gable, mat, concrete, weeds, canvasMat, siding, plaster, checker, random, walkedAsphalt, paintedSteel, FONT, type Season } from '../scene/kit'
+import { recordFlipped, paintPatina, bunch, at, leafy, box, span, gable, mat, concrete, weeds, canvasMat, siding, plaster, checker, random, walkedAsphalt, paintedSteel, FONT, type Season } from '../scene/kit'
 import { buildBuilding } from '../scene/building'
 import { buildTrain } from '../scene/train'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { BLD as OLD_BLD } from '../scene/layout'
 import { toWorld, trackGroup, T1, T2, T3, P1, ISL, RAIL, PLAT, BLD, FB_U, NB, DECK } from './frame'
 
@@ -211,32 +210,6 @@ export function stationTrain(){
 }
 export const TRAIN_REST=-32   // the front of the set, stopped at platform 1
 
-// Many small pieces of one material merged into one mesh (fewer draw calls / clusters).
-function bunch(g:T.Group,m:T.Material,geos:T.BufferGeometry[]){
-  if(!geos.length)return
-  const mg=mergeGeometries(geos.map(x=>{x.deleteAttribute('uv');x.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(x.attributes.position.count*2),2));return x.index?x.toNonIndexed():x}),false)
-  if(mg)g.add(new T.Mesh(mg,m))
-}
-const at=(geo:T.BufferGeometry,x:number,y:number,z:number,sx=1,sy=1,sz=1,ry=0,rz=0,rx=0)=>{
-  const m=new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),new T.Vector3(sx,sy,sz))
-  return geo.clone().applyMatrix4(m)
-}
-
-// Leafy clump: many small tufts in a ragged mound, darker inside, gaps between them.
-function leafy(out:T.BufferGeometry[][],r:()=>number,x:number,y:number,z:number,w:number,h:number,d:number){
-  const tuft=new T.IcosahedronGeometry(1,0)   // 20 faces, with round normals so facets do not show
-  {const p=tuft.attributes.position,nn=tuft.attributes.normal;for(let i=0;i<p.count;i++){const v=new T.Vector3(p.getX(i),p.getY(i),p.getZ(i)).normalize();nn.setXYZ(i,v.x,v.y,v.z)}}
-  const n=Math.round(10+w*d*h*9)
-  for(let k=0;k<n;k++){
-    // points in an ellipsoid, biased outward and up (the crown), a few hanging low
-    const a=r()*6.283,b=Math.acos(1-r()*1.6),rr=.55+.45*Math.sqrt(r())
-    const px=Math.sin(b)*Math.cos(a)*rr,py=Math.cos(b)*rr,pz=Math.sin(b)*Math.sin(a)*rr
-    const s=(.1+r()*.17)*Math.min(w,d,1.6)
-    const shade=py<.3?0:py<.7?1:2   // interior / middle / sunlit crown
-    out[Math.min(3,shade+(r()<.25?1:0))].push(at(tuft,x+px*w*.5,y+py*h,z+pz*d*.5,s*(.7+r()*.9),s*(.5+r()*.6),s*(.7+r()*.9),r()*3,(r()-.5)*.8,(r()-.5)*.8))
-  }
-}
-
 // Along the line, as in the photo from the footbridge: concrete poles beside track 3 with
 // crossarms, insulators and many sagging wires, equipment boxes on pads, a cable trough with
 // its lids out of line, small signs, uneven fence posts, weeds in the ballast, and a ragged
@@ -299,14 +272,21 @@ function lineside(g:T.Group){
   // Small lineside signs: posts with white boards (speed, km posts).
   const white=mat(0xe8e6de,{rough:.6})
   for(const u of [-140,-96,-40,60,110]){box(g,steel,T3+2.3,.7,u,.06,1.4,.06);box(g,white,T3+2.3,1.35,u,.04,.35,.45)}
-  // Weeds: low tufts along the ballast shoulders and the bank's foot.
-  const wd:T.BufferGeometry[][]=[[],[],[],[]],tuft=new T.IcosahedronGeometry(1,0)
-  {const p=tuft.attributes.position,nn=tuft.attributes.normal;for(let i=0;i<p.count;i++){const v=new T.Vector3(p.getX(i),p.getY(i),p.getZ(i)).normalize();nn.setXYZ(i,v.x,v.y,v.z)}}
-  for(let i=0;i<1600;i++){
+  // Weeds: sparse grass tufts of thin blades (two-sided), yellow-green and dry brown, along the
+  // ballast shoulders, between the sleepers here and there, and at the bank's foot.
+  const wd:T.BufferGeometry[][]=[[],[],[],[]]
+  const blade=new T.BufferGeometry()
+  blade.setAttribute('position',new T.Float32BufferAttribute([-.5,0,0, .5,0,0, 0,1,0],3))
+  blade.setAttribute('normal',new T.Float32BufferAttribute([0,.3,1, 0,.3,1, 0,.3,1],3))
+  for(let i=0;i<1400;i++){
     const u=-200+r()*320,band=r()
-    const v=band<.25?T3+1.6+r()*.6:band<.4?T1-1.9-r()*.3:band<.55?T3+3.0+r()*.6:band<.75?[T2,T3][Math.floor(r()*2)]+(r()-.5)*2.6:(T1+T2)/2+(r()<.5?-1:1)*(.8+r()*.3)
-    const inTrack=band>=.55,s=inTrack?.035+r()*.07:.07+r()*.15   // small tufts between the sleepers
-    for(let k=0;k<3;k++)wd[Math.floor(r()*4)].push(at(tuft,v+(r()-.5)*.3,s*.4,u+(r()-.5)*.3,s*(1+r()),s*(.6+r()*.8),s*(1+r())))
+    const v=band<.3?T3+1.6+r()*.6:band<.45?T1-1.9-r()*.3:band<.6?T3+3.0+r()*.6:band<.8?[T1,T2,T3][Math.floor(r()*3)]+(r()<.5?-1:1)*(.75+r()*.5):(T1+T2)/2+(r()<.5?-1:1)*(.75+r()*.15)
+    const inTrack=band>=.6,h=inTrack?.07+r()*.13:.12+r()*.28,n=inTrack?5+Math.floor(r()*6):8+Math.floor(r()*10)
+    const dry=r()<.35
+    for(let k=0;k<n;k++){
+      const a=r()*6.283,lean=(r()-.2)*.7
+      wd[dry?3:Math.floor(r()*3)].push(at(blade,v+(r()-.5)*.16,-.01,u+(r()-.5)*.16,.03+r()*.03,h*(.6+r()*.7),1,a,0,lean))
+    }
   }
   // A ragged hedge of leafy clumps on the bank, with gaps; now and then a young tree.
   const hedge:T.BufferGeometry[][]=[[],[],[],[]]
@@ -318,7 +298,7 @@ function lineside(g:T.Group){
   const greens=[0x1a2b14,0x24391a,0x324c22,0x40602a]
   for(let k=0;k<4;k++){
     bunch(g,mat(greens[k],{rough:.95,organic:true}),hedge[k])
-    bunch(g,mat([0x2c3519,0x3b4722,0x4b5428,0x5e5a32][k],{rough:.95,organic:true}),wd[k])
+    bunch(g,mat([0x3d4a20,0x55602a,0x6a6e32,0x8a7650][k],{rough:.95,organic:true,side:T.DoubleSide}),wd[k])
   }
 }
 
@@ -328,7 +308,7 @@ function leftside(g:T.Group,ground:{height:(x:number,z:number)=>number}){
   const hAt=(u:number,v:number)=>{const w=toWorld(u,v);return ground.height(w.x,w.z)}
   const r=random(4242)
   const u0=-62,u1=-47,v0=26.5,v1=36.5,y=Math.min(hAt(u0,v0),hAt(u1,v1),hAt(u0,v1),hAt(u1,v0))
-  const wall=plaster('#eeeae0'),dark=mat(0x2a2e31,{rough:.15,metal:.4}),trim=mat(0x55504a,{rough:.6})
+  const wall=plaster('#cdc8bb'),dark=mat(0x2a2e31,{rough:.15,metal:.4}),trim=mat(0x55504a,{rough:.6})
   const eave=y+6.6
   span(g,wall,v0,y-1.2,u0,v1,eave,u1,1.5)
   gable(g,siding('#4a4d4f',10,{roof:true}),(v0+v1)/2,eave,(u0+u1)/2,v1-v0+1.2,u1-u0+1.2,2.6,{under:wall,overhang:.6})

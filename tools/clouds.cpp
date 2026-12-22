@@ -251,7 +251,12 @@ int main(int argc,char** argv){
   par(CH,[&](int j){
     float e=e1-(j+.5f)*(e1-e0)/CH;
     for(int i=0;i<CW;i++){
-      V3 d=dirOf((i+.5f)/CW,e);float T;V3 c=shade(d,(uint32_t)(j*CW+i),T);
+      // 2x2 samples per texel: single rays left column-to-column stripes on screen
+      float T=0;V3 c;
+      for(int q=0;q<4;q++){
+        float ee=e1-(j+.25f+.5f*(q>>1))*(e1-e0)/CH;
+        V3 d=dirOf((i+.25f+.5f*(q&1))/CW,ee);float t;c=c+shade(d,(uint32_t)(j*CW+i),t)*.25f;T+=t*.25f;
+      }
       float A=1-T;uint8_t* p=&layer[((size_t)j*CW+i)*4];
       p[3]=(uint8_t)std::lround(std::clamp(A,0.f,1.f)*255);
       for(int k=0;k<3;k++){float v=(&c.x)[k]/SC;p[k]=(uint8_t)std::lround(std::pow(std::clamp(v,0.f,1.f),1/2.2f)*255);}

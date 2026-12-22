@@ -5,7 +5,7 @@
 // a brown pent roof over the ground-floor windows, a low annex to the south
 // with the station's name board on its roof, and the paved forecourt.
 import * as T from 'three'
-import { box, span, ground, mat, canvasMat, floor, block, plaster, namako, siding, paving, hipRoof, archWall, concrete, random,
+import { box, span, ground, mat, canvasMat, floor, block, plaster, namako, siding, paving, hipRoof, archWall, concrete, random, leafy, bunch,
   FONT, type Season } from './kit'
 import { PLAT, TOWN, BLD, P1 } from './layout'
 
@@ -98,7 +98,7 @@ function crossGable(g:T.Group,roofM:T.Material,wallM:T.Material,xBack:number,xFr
 export function buildBuilding(g:T.Group,season:Season){
   const winter=season==='winter'
   const {x0,x1,z0,z1}=BLD
-  const cream=plaster('#cfc6b1'),inner=plaster('#efe9d9',{indoor:true})
+  const cream=plaster('#bdb4a0'),inner=plaster('#efe9d9',{indoor:true})
   const brown=mat(0x4d3526,{rough:.7})
   const frameM=mat(0x5a4636,{rough:.45,metal:.4})
   const glassM=mat(0x22303a,{rough:.06,metal:.5,emissive:0xffdcaa,glow:.55,lamp:true})
@@ -108,7 +108,7 @@ export function buildBuilding(g:T.Group,season:Season){
   const nk=namako()
   const F=PLAT,eave=F+4.3,t=.22
   // Foundation to the platform / forecourt level.
-  span(g,mat(0x8f8b84,{rough:.9}),x0,0,z0,x1,F,z1,2)
+  span(g,concrete('#857f75',false),x0,0,z0,x1,F,z1,2)   // an old stained foundation
   // ---- walls of the main hall
   const W=(a:number,b:number):Opening=>({a,b,y0:1.0,y1:2.4})
   const front=[W(-8.9,-6.9),W(-6.2,-4.4),{a:-2.2,b:2.2,y0:0,y1:2.6},W(4.4,6.2),W(6.9,8.9)]
@@ -269,13 +269,16 @@ export function buildBuilding(g:T.Group,season:Season){
   {
     const rr=random(77)
     const greens=[mat(winter?0xdfe6ec:0x22361c,{rough:.95,organic:true}),mat(winter?0xe8edf2:0x324a24,{rough:.95,organic:true})]
-    for(let i=0;i<26;i++){
-      const x=26.9+rr()*8.2,z=-2.3+rr()*4.6
+    // clipped azaleas: leafy mounds of small tufts (not smooth balls), darker inside
+    const out:T.BufferGeometry[][]=[[],[],[],[]]
+    for(let i=0;i<14;i++){
+      const x=27.2+rr()*7.6,z=-2.1+rr()*4.2
       if(Math.hypot(x-30.4,z-.4)<1.1)continue   // the pine's foot
-      const rad=.45+rr()*.45
-      const m=new T.Mesh(new T.SphereGeometry(rad,9,6),greens[i%2])
-      m.position.set(x,TOWN+.38+rad*.25,z);m.scale.set(1,.62+rr()*.2,1);g.add(m)
+      leafy(out,rr,x,TOWN+.3,z,.9+rr()*.7,.5+rr()*.35,.9+rr()*.7)
     }
+    const ag=winter?[0xdfe6ec,0xe4eaef,0xe8edf2,0xecf0f4]:[0x1b2b15,0x26391c,0x34492a,0x45592f]
+    for(let k=0;k<4;k++)bunch(g,mat(ag[k],{rough:.95,organic:true}),out[k])
+    void greens
     const stoneM=concrete('#7d776d',false)
     for(const [x,z,r] of [[27.6,1.9,.35],[34.4,-1.8,.42],[32.2,2.2,.28]]){
       const st=new T.Mesh(new T.DodecahedronGeometry(r,0),stoneM);st.position.set(x,TOWN+.4,z);st.scale.set(1.3,.6,1);g.add(st)
@@ -293,11 +296,10 @@ export function buildBuilding(g:T.Group,season:Season){
   const needles=mat(winter?0x3c4b3a:0x2e4a2c,{rough:.95,organic:true}),needles2=mat(winter?0x34423a:0x243d22,{rough:.95,organic:true})
   for(const [x,y,z,r] of [[29.2,TOWN+5.6,-1.6,1.4],[31.3,TOWN+6.4,1.4,1.3],[29.0,TOWN+7.6,.9,1.2],[30.6,TOWN+8.4,-1.0,1.0],[29.7,TOWN+9.2,-.2,.9]]){
     tr({x:30.0,y:y-.6,z:0},{x,y,z},.07)
-    // Each pad is a cluster of tufts, not one smooth lens.
-    for(let k=0;k<5;k++){
-      const a=k*1.3+x,rr=r*(k?.55:.8),ox=k?Math.cos(a)*r*.55:0,oz=k?Math.sin(a)*r*.55:0
-      const c=new T.Mesh(new T.SphereGeometry(rr,8,5),k%2?needles:needles2);c.position.set(x+ox,y+(k?-.05:.08),z+oz);c.scale.set(1,.42,1);g.add(c)
-    }
+    // Each pad is a flat cloud of needle tufts (as a clipped pine), ragged at the edge.
+    {const pr=random(Math.round(x*100+y*10)),po:T.BufferGeometry[][]=[[],[],[],[]]
+     leafy(po,pr,x,y-.25*r,z,2*r,.55*r,2*r)
+     for(let k=0;k<4;k++)bunch(g,k<2?needles2:needles,po[k])}
     if(winter){const s=new T.Mesh(new T.SphereGeometry(r*.85,8,4),mat(SNOW,{rough:.95}));s.position.set(x,y+.18,z);s.scale.set(1,.22,1);g.add(s)}
   }
   block(26,-3.2,36,3.2,TOWN-.1,TOWN+.1)

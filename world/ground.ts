@@ -102,7 +102,12 @@ export function processPhoto(src:CanvasImageSource&{width:number,height:number},
       {const l2=.2126*r+.7152*gg+.0722*b
        if(l2>.12){const k=(.12+(l2-.12)*.35)/l2;r*=k;gg*=k;b*=k}}
       const y=g.height(x,z)
-      let s=(y-10)/30;s=s<0?0:s>1?1:s;s=s*s*(3-2*s)
+      // Toward and beyond the edge of the modelled town the valley floor is fields, roofs and trees seen edge-on,
+      // much darker than the photo from above: without this it read as a pale band under the hills.
+      {let k=(Math.hypot(x,z)-450)/400;k=k<0?0:k>1?1:k;k=k*k*(3-2*k)*.6
+       r+=(.045-r)*k;gg+=(.06-gg)*k;b+=(.04-b)*k}
+      // (the forest starts at the foot of the slopes: the winter photo has snow on them)
+      let s=(y-5)/14;s=s<0?0:s>1?1:s;s=s*s*(3-2*s)
       if(s>0){
         const n=vn(x*.02,z*.02)*.6+vn(x*.09,z*.09)*.4
         let t=(l*.7+n*.5-.15)/.45;t=t<0?0:t>1?1:t;t=t*t*(3-2*t)

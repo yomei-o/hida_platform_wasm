@@ -1,6 +1,7 @@
 // Small building blocks for the station: textured boxes with world-scale UVs,
 // materials, canvas textures, and the walking data (walkways, obstacles).
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 export type Season='summer'|'winter'
 
@@ -451,3 +452,30 @@ export function block(x0:number,z0:number,x1:number,z1:number,y0:number,y1:numbe
   x0=fx(x0);x1=fx(x1);z0=fz(z0);z1=fz(z1)
   if(recording)obstacles.push({x:(x0+x1)/2,z:(z0+z1)/2,w:Math.abs(x1-x0)/2,d:Math.abs(z1-z0)/2,y0,y1})
 }
+
+// Many small pieces of one material merged into one mesh (fewer draw calls / clusters).
+export function bunch(g:T.Group,m:T.Material,geos:T.BufferGeometry[]){
+  if(!geos.length)return
+  const mg=mergeGeometries(geos.map(x=>{x.deleteAttribute('uv');x.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(x.attributes.position.count*2),2));return x.index?x.toNonIndexed():x}),false)
+  if(mg)g.add(new T.Mesh(mg,m))
+}
+export const at=(geo:T.BufferGeometry,x:number,y:number,z:number,sx=1,sy=1,sz=1,ry=0,rz=0,rx=0)=>{
+  const m=new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),new T.Vector3(sx,sy,sz))
+  return geo.clone().applyMatrix4(m)
+}
+
+// Leafy clump: many small tufts in a ragged mound, darker inside, gaps between them.
+export function leafy(out:T.BufferGeometry[][],r:()=>number,x:number,y:number,z:number,w:number,h:number,d:number){
+  const tuft=new T.IcosahedronGeometry(1,0)   // 20 faces, with round normals so facets do not show
+  {const p=tuft.attributes.position,nn=tuft.attributes.normal;for(let i=0;i<p.count;i++){const v=new T.Vector3(p.getX(i),p.getY(i),p.getZ(i)).normalize();nn.setXYZ(i,v.x,v.y,v.z)}}
+  const n=Math.round(10+w*d*h*9)
+  for(let k=0;k<n;k++){
+    // points in an ellipsoid, biased outward and up (the crown), a few hanging low
+    const a=r()*6.283,b=Math.acos(1-r()*1.6),rr=.55+.45*Math.sqrt(r())
+    const px=Math.sin(b)*Math.cos(a)*rr,py=Math.cos(b)*rr,pz=Math.sin(b)*Math.sin(a)*rr
+    const s=(.1+r()*.17)*Math.min(w,d,1.6)
+    const shade=py<.3?0:py<.7?1:2   // interior / middle / sunlit crown
+    out[Math.min(3,shade+(r()<.25?1:0))].push(at(tuft,x+px*w*.5,y+py*h,z+pz*d*.5,s*(.7+r()*.9),s*(.5+r()*.6),s*(.7+r()*.9),r()*3,(r()-.5)*.8,(r()-.5)*.8))
+  }
+}
+

@@ -27,7 +27,7 @@ function bestRect(pts:[number,number][]){
 }
 function ringArea(r:[number,number][]){let s=0;for(let i=0;i<r.length-1;i++)s+=r[i][0]*r[i+1][1]-r[i+1][0]*r[i][1];return s/2}
 
-const WALLS=[0xefebe2,0xe9e3d6,0xd9d4c8,0xc9c6bf,0xb8bcbd,0x9a968f,0x8a7a68,0xe2d9c6,0xf2f0ea]
+const WALLS=[0xd2cdc2,0xcdc6b8,0xc4bfb3,0xb9b6af,0xaaaeaf,0x9a968f,0x8a7a68,0xc8bfac,0xd6d3cb]
 // Sheet and tile in the photo: dark browns and greys, no bright reds.
 const ROOFS=[0x3a3634,0x433a34,0x46403a,0x2e3238,0x4a4038,0x3d454a,0x4f4a45,0x47403a,0x55585a,0x4a4540]
 
@@ -149,7 +149,7 @@ export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:
     // their plaster and paint gone grey-brown to a different degree.
     const age=Math.abs(Math.sin(cx*3.17+cz*5.71)*24634.6)%1
     const aged=(hex:number,k:number)=>{const c=new T.Color(hex).lerp(new T.Color(0x8f8676),k);return c.getHex()}
-    if(isTimber)timber.push(paint(wg,aged(0xc4bcab,.25+.4*age),.08))
+    if(isTimber)timber.push(paint(wg,aged(0xb3aa98,.25+.4*age),.08))
     else walls.push(paint(wg,aged(WALLS[Math.floor(r()*WALLS.length)],.15+.4*age),.12))
     count++
     if(pitched){
