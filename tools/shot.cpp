@@ -23,6 +23,7 @@ static std::vector<uint8_t> readFile(const std::string& p) {
 static const char* skyFile(const std::string& era,float& u){
   if(era=="dusk"){u=.60034f;return "sky_sunrise.bin";}
   if(era=="snow"){u=.5f;return "sky_overcast.bin";}
+  if(era=="snowclear"){u=.595f;return "data/sky_summer_2k.bin";}
   u=.595f;return "data/sky_summer_2k.bin";   // the 2k one: the backdrop is magnified a lot
 }
 
@@ -47,7 +48,7 @@ int main(int argc,char** argv) {
       auto sk=readFile(d+"/"+skyFile(e.name,us));
       if(!tp::loadSky(sk.data(),sk.size(),e.sky))fprintf(stderr,"sky %s?\n",e.name.c_str());
       e.sky.uSun=us;
-      if(e.name=="day"&&!getenv("NOCLOUDS")){
+      if((e.name=="day"||e.name=="snowclear")&&!getenv("NOCLOUDS")){
         // The baked clouds: the raw layer (.cache, next to scene.bin) and the clear sky.
         std::string sb=((Ctx*)u)->scene;
         std::string dir=sb.find('/')==std::string::npos?".":sb.substr(0,sb.rfind('/'));
@@ -61,7 +62,7 @@ int main(int argc,char** argv) {
   };
   if(!tp::parseScene(data.data(),data.size(),scene,onEras,&ctx)){fprintf(stderr,"%s\n",scene.error.c_str());return 1;}
   data.clear();data.shrink_to_fit();
-  {auto g=readFile(docs+"/data/gi.bin");if(!g.empty()&&tp::loadGI(g.data(),g.size(),scene.gi))printf("gi grid %dx%dx%d\n",scene.gi.nu,scene.gi.nv,scene.gi.ny);}
+  {auto g=readFile(docs+(era.rfind("snow",0)==0?"/data/gi_winter.bin":"/data/gi.bin"));if(!g.empty()&&tp::loadGI(g.data(),g.size(),scene.gi))printf("gi grid %dx%dx%d\n",scene.gi.nu,scene.gi.nv,scene.gi.ny);}
   lap("parsed, clustered");
   printf("%zu clusters, %zu triangles, %zu vertices (%.0f MiB)\n",scene.clusters.size(),scene.triangles,
     scene.vertices,scene.vertices*sizeof(tp::Vtx)/1048576.0);

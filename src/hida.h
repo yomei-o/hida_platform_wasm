@@ -64,6 +64,7 @@ struct Material {
   bool thin=false;     // grass: thinned with distance
   bool indoor=false;   // lit by the room lights as well as the sky
   bool canopy=false;   // aerial photo: forest pixels get tree crowns (render.cpp canopyShade)
+  bool cleared=false;  // walked and ploughed (platforms, forecourt): only patches of snow and slush
   bool cutout() const { return alphaTest>0; }
   bool blend() const { return (flags&M_TRANSPARENT)!=0; }
 };
@@ -138,6 +139,8 @@ struct Era {
   // AgX tone curve and auto exposure (from kamakura_crossing_wasm). With
   // autoExposure the exposure meters the frame (centre-weighted, sky counted
   // less) to mid-grey, times 2^aeBias; `exposure` is then unused.
+  // Winter: fresh snow on every surface facing up (render.cpp), lit by the sun and skyUp.
+  float snow=0;Vec3 skyUp;
   bool agx=false,autoExposure=false;
   float aeBias=0;
   // The look: sunlit haze toward the sun, bloom, and a colour grade.

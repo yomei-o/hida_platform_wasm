@@ -177,6 +177,7 @@ int addMaterial(Scene& s,const float f[10],const int maps[3],uint32_t flags,cons
   m.thin=m.organic&&m.finish=="grass";
   m.indoor=jsonTrue(info,"indoor");
   m.canopy=jsonTrue(info,"canopy");
+  m.cleared=jsonTrue(info,"cleared");
   s.materials.push_back(m);
   return (int)s.materials.size()-1;
 }
@@ -333,11 +334,24 @@ static void setupEra(Era& e) {
     e.glow={1.25f,.56f,.2f};e.hazeDist=900;e.bloom=.16f;e.sat=1.18f;e.contrast=1.08f;
     e.shadowTint={.86f,.92f,1.12f};e.lightTint={1.1f,.98f,.86f};
   }else if(e.name=="snow"){
-    e.sun=normalize({-.35f,.62f,.7f});e.sunPower={1.1f,1.12f,1.18f};
-    e.fog={.66f,.69f,.74f};e.fogDensity=.0011f;e.exposure=.86f;e.grade=.35f;
-    e.groundAlbedo=.62f;e.indoor={.42f,.4f,.36f};e.lampsOn=true;
-    e.glow={.18f,.19f,.22f};e.hazeDist=500;e.bloom=.12f;e.sat=1.0f;e.contrast=1.04f;
-    e.shadowTint={.92f,.97f,1.08f};e.lightTint={1.02f,1.f,.98f};
+    // Winter, overcast after a snowfall: soft light from a white sky, a faint sun, the far
+    // ridges grey in the snow haze, a cold blue-grey grade.
+    e.sun=normalize({-.748f,.407f,.524f});e.sunPower={1.4f,1.4f,1.45f};
+    e.fog={.7f,.73f,.78f};e.fogDensity=.0005f;e.exposure=.86f;e.grade=0;e.skyGain=1.5f;
+    e.groundAlbedo=.7f;e.indoor={.42f,.4f,.36f};e.lampsOn=true;
+    e.glow={.06f,.065f,.075f};e.hazeDist=2500;e.bloom=.06f;e.sat=.85f;e.contrast=1.0f;
+    e.shadowTint={.95f,.98f,1.05f};e.lightTint={.98f,1.f,1.03f};
+    e.skyView=2.6f;e.skySat=1.f;e.skyPolar=0;
+    e.agx=true;e.autoExposure=true;e.aeBias=.55f;e.snow=1;
+  }else if(e.name=="snowclear"){
+    // Winter, the morning after: a blue sky with a few clouds, the low sun on fresh snow.
+    e.sun=normalize({-.748f,.407f,.524f});e.sunPower={9.8f,9.0f,7.8f};
+    e.fog={.62f,.7f,.84f};e.fogDensity=.0002f;e.exposure=.95f;e.grade=0;e.skyGain=1.38f;
+    e.groundAlbedo=.7f;e.indoor={.3f,.29f,.26f};e.lampsOn=false;
+    e.glow={.12f,.12f,.12f};e.hazeDist=6000;e.bloom=.08f;e.sat=.94f;e.contrast=1.f;
+    e.shadowTint={.93f,.98f,1.08f};e.lightTint={1.02f,1.f,.98f};
+    e.skyView=1.45f;e.skySat=1.6f;e.skyPolar=.5f;
+    e.agx=true;e.autoExposure=true;e.aeBias=.3f;e.snow=1;
   }else{
     // Summer afternoon: the sun low in the south-west, behind the view
     // down the line, so the town and the slopes catch it from the side.
@@ -615,10 +629,11 @@ void finishScene(Scene& s) {
       skyUp=skyUp+L[k]*(dirs[k].y*2.f/K);
     }
     Vec3 ground=(e.sunPower*(std::max(0.f,e.sun.y)/3.14159265f*.8f)+skyUp)*e.groundAlbedo;
+    e.skyUp=skyUp;
     Vec3 occluded=ground*.75f+skyUp*.04f;
     fprintf(stderr,"era %s: sky %.3f %.3f %.3f ground %.3f %.3f %.3f\n",e.name.c_str(),skyUp.x,skyUp.y,skyUp.z,ground.x,ground.y,ground.z);
     std::vector<int> list=e.clusters;
-    const bool useGI=s.gi.ok&&e.name=="day";
+    const bool useGI=s.gi.ok&&e.name!="dusk";   // the GI file loaded is baked for this season
     parallelFor((int)list.size(),[&](int li){
       Cluster& cl=s.clusters[list[li]];
       const Material& mat=s.materials[cl.material];

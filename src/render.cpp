@@ -98,6 +98,7 @@ struct DrawCtx {
   uint8_t dynamic;       // moving object (the train): no history reuse
   bool canopy=false;     // forest crowns on the aerial photo
   bool weather=false;    // grime and streaks of age (weatherK)
+  float snow=0;bool cleared=false;   // winter: snow on surfaces facing up
   float pixM=0;          // one pixel's footprint in metres, per metre of depth
   // Per-pixel reflections for smooth surfaces (glass, metal, paint): the sky
   // seen in the mirror direction and the sun's highlight (GGX), as in
@@ -230,7 +231,7 @@ void rasterTri(DrawCtx& c,const SV& v0,const SV& v1,const SV& v2) {
   float tw=tex?(float)tex->w:0,th=tex?(float)tex->h:0;
   bool hasEm=c.emissive.x>0||c.emissive.y>0||c.emissive.z>0;
   const Vec3 triN=c.spec?octDecode(v0.v->nrm):Vec3();
-  const Vec3 wN=c.weather?octDecode(v0.v->nrm):Vec3();
+  const Vec3 wN=(c.weather||c.snow>0)?octDecode(v0.v->nrm):Vec3();
   float fd2=c.fogDensity*c.fogDensity;
   float* depth=f.depth.data();
   long long tested=0,shaded=0;
@@ -330,6 +331,24 @@ void rasterTri(DrawCtx& c,const SV& v0,const SV& v1,const SV& v2) {
               const Vec3& S=c.era->sunPower;
               cr+=S.x*k*(c.f0.x+(1-c.f0.x)*fw);cg+=S.y*k*(c.f0.y+(1-c.f0.y)*fw);cb+=S.z*k*(c.f0.z+(1-c.f0.z)*fw);
             }
+          }
+        }
+        if(c.snow>0){
+          // Snow: lies on what faces up, in drifts and gaps; on walked ground only in patches,
+          // with dark wet slush between. Lit by the sun (shadowed) and the sky above.
+          float wx=a[A_WX]*w,wz=a[A_WZ]*w;
+          float up=sstepR(.4f,.8f,wN.y);
+          float p=vnoise(wx*.7f,wz*.7f)*.6f+vnoise(wx*2.9f+7,wz*2.9f)*.4f;
+          float cov=c.cleared?sstepR(.58f,.8f,p)*.85f:sstepR(.02f,.26f,p);
+          float k=c.snow*up*cov;
+          if(c.cleared){float wet=1-.3f*c.snow*up*sstepR(.45f,.75f,1-p);cr*=wet;cg*=wet;cb*=wet;}
+          if(k>0){
+            const Era& E=*c.era;
+            float ndl=std::max(0.f,dot(wN,E.sun))*sh*.3183f;
+            float fine=vnoise(wx*9.f,wz*9.f);
+            float al=(c.cleared?.62f:.9f)*(.9f+.1f*fine);
+            float sr=(E.sunPower.x*ndl+E.skyUp.x)*al,sg=(E.sunPower.y*ndl+E.skyUp.y)*al,sb=(E.sunPower.z*ndl+E.skyUp.z*1.04f)*al;
+            cr+=(sr-cr)*k;cg+=(sg-cg)*k;cb+=(sb-cb)*k;
           }
         }
         if(hasEm){
@@ -480,6 +499,7 @@ void drawBand(const View& V,Frame& f,int y0,int y1,DrawStats& st,long long* coun
     }
     c.canopy=m.canopy;c.era=&e;c.pixM=2/(V.fy*H);
     c.dynamic=(it.off.x!=0||it.off.y!=0||it.off.z!=0)?1:0;
+    c.snow=(!c.basic&&!c.blend&&!c.dynamic&&m.metal<.5f&&!m.indoor&&!m.canopy&&m.emissive.x+m.emissive.y+m.emissive.z<=0)?e.snow:0;c.cleared=m.cleared;
     c.weather=!m.organic&&!m.canopy&&!m.indoor&&!c.basic&&!c.blend&&!c.dynamic&&m.emissive.x+m.emissive.y+m.emissive.z<=0&&!g_noweather;
     c.y0=y0;c.y1=y1;c.tileDirty=dirty.data();c.tilesW=tilesW;c.counters=counters;
     bool cullBack=!(m.flags&M_DOUBLE);
