@@ -4,6 +4,7 @@ import * as T from 'three'
 import { recordFlipped, box, span, mat, concrete, weeds, canvasMat, siding, plaster, checker, random, walkedAsphalt, paintedSteel, FONT, type Season } from '../scene/kit'
 import { buildBuilding } from '../scene/building'
 import { buildTrain } from '../scene/train'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { BLD as OLD_BLD } from '../scene/layout'
 import { trackGroup, T1, T2, T3, P1, ISL, RAIL, PLAT, BLD, FB_U, NB, DECK } from './frame'
 
@@ -194,6 +195,115 @@ export function stationTrain(){
 }
 export const TRAIN_REST=-32   // the front of the set, stopped at platform 1
 
+// Many small pieces of one material merged into one mesh (fewer draw calls / clusters).
+function bunch(g:T.Group,m:T.Material,geos:T.BufferGeometry[]){
+  if(!geos.length)return
+  const mg=mergeGeometries(geos.map(x=>{x.deleteAttribute('uv');x.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(x.attributes.position.count*2),2));return x.index?x.toNonIndexed():x}),false)
+  if(mg)g.add(new T.Mesh(mg,m))
+}
+const at=(geo:T.BufferGeometry,x:number,y:number,z:number,sx=1,sy=1,sz=1,ry=0,rz=0,rx=0)=>{
+  const m=new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),new T.Vector3(sx,sy,sz))
+  return geo.clone().applyMatrix4(m)
+}
+
+// Leafy clump: many small tufts in a ragged mound, darker inside, gaps between them.
+function leafy(out:T.BufferGeometry[][],r:()=>number,x:number,y:number,z:number,w:number,h:number,d:number){
+  const tuft=new T.IcosahedronGeometry(1,0)   // 20 faces: small enough that facets do not show
+  const n=Math.round(6+w*d*h*5)
+  for(let k=0;k<n;k++){
+    // points in an ellipsoid, biased outward and up (the crown), a few hanging low
+    const a=r()*6.283,b=Math.acos(1-r()*1.6),rr=.55+.45*Math.sqrt(r())
+    const px=Math.sin(b)*Math.cos(a)*rr,py=Math.cos(b)*rr,pz=Math.sin(b)*Math.sin(a)*rr
+    const s=(.16+r()*.22)*Math.min(w,d,1.6)
+    const shade=py<.3?0:py<.7?1:2   // interior / middle / sunlit crown
+    out[Math.min(3,shade+(r()<.25?1:0))].push(at(tuft,x+px*w*.5,y+py*h,z+pz*d*.5,s*(1+r()*.5),s*(.7+r()*.4),s*(1+r()*.5),r()*3))
+  }
+}
+
+// Along the line, as in the photo from the footbridge: concrete poles beside track 3 with
+// crossarms, insulators and many sagging wires, equipment boxes on pads, a cable trough with
+// its lids out of line, small signs, uneven fence posts, weeds in the ballast, and a ragged
+// hedge of leafy clumps on the bank.
+function lineside(g:T.Group){
+  const r=random(911)
+  const pole=concrete('#a29f98',false),steel=mat(0x5d6164,{rough:.5,metal:.5}),ins=mat(0x8a5a40,{rough:.4})
+  const wire=mat(0x26292b,{rough:.6,metal:.3})
+  const poles:{u:number,top:number,arms:number[]}[]=[]
+  const pg:T.BufferGeometry[]=[],sg:T.BufferGeometry[]=[],ig:T.BufferGeometry[]=[],wg:T.BufferGeometry[]=[]
+  const cyl=new T.CylinderGeometry(.12,.17,1,8),box1=new T.BoxGeometry(1,1,1)
+  for(let u=-260;u<=150;u+=27+r()*8){
+    const h=10.2+r()*1.2,v=T3+2.6+(r()-.5)*.3,tilt=(r()-.5)*.03
+    pg.push(at(cyl,v,h/2,u,1,h,1,0,tilt))
+    const arms=[h-.5,h-1.4,...(r()<.5?[h-2.6]:[])]
+    for(const ay of arms){
+      const L=ay===h-.5?1.6:1.1
+      sg.push(at(box1,v,ay,u,L,.08,.08))
+      for(const dx of [-L/2+.1,-.2,.2,L/2-.1])ig.push(at(cyl,v+dx,ay+.1,u,.4,.14,.4))
+    }
+    if(r()<.3){sg.push(at(new T.CylinderGeometry(.3,.3,.9,10),v-.4,h-3.6,u+.3));sg.push(at(box1,v-.25,h-3.6,u+.3,.2,.06,.06))}
+    poles.push({u,top:h,arms})
+  }
+  bunch(g,pole,pg);bunch(g,steel,sg);bunch(g,ins,ig)
+  // Wires: catenary-ish sag between neighbouring insulators, thin tubes.
+  const tube=new T.CylinderGeometry(.013,.013,1,4,1,true)
+  for(let i=0;i+1<poles.length;i++){
+    const a=poles[i],b=poles[i+1]
+    const n=Math.min(a.arms.length,b.arms.length)
+    for(let k=0;k<n;k++)for(const dx of [-.55,-.2,.2,.55]){
+      const L=b.u-a.u,sag=.25+L*.012+r()*.1,seg=10
+      const v0=T3+2.6+dx
+      let p0=new T.Vector3(v0,a.arms[k]+.18,a.u)
+      for(let j=1;j<=seg;j++){
+        const t=j/seg,y=a.arms[k]+(b.arms[k]-a.arms[k])*t+.18-4*sag*t*(1-t)
+        const p1=new T.Vector3(v0,y,a.u+L*t)
+        const d=p1.clone().sub(p0),len=d.length()
+        const m=new T.Mesh(tube);m.position.copy(p0).add(p1).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());m.scale.set(1,len,1);m.updateMatrix()
+        wg.push(tube.clone().applyMatrix4(m.matrix))
+        p0=p1
+      }
+    }
+  }
+  bunch(g,wire,wg)
+  // Equipment boxes (signal relays, power) on concrete pads by the line.
+  const grey=paintedSteel('#9aa0a0'),padM=concrete('#9c978e',false)
+  for(const [v,u] of [[T3+2.0,-58],[T3+2.0,-12],[T3+2.1,36],[P1.v0-.6,-80],[ISL.v1+.9,-76]]){
+    const w=.7+r()*.5,h=1.1+r()*.5
+    box(g,padM,v,.08,u,w+.3,.16,.8)
+    box(g,grey,v,.16+h/2,u,w,h,.55,{ry:(r()-.5)*.04})
+    box(g,steel,v,.2+h,u,w+.08,.05,.62)
+  }
+  // Cable trough beside track 3: concrete lids, 1 m each, a little out of line.
+  const lid=concrete('#77726a',false),tg:T.BufferGeometry[]=[]
+  for(let u=-240;u<140;u+=1){
+    if(r()<.03)continue
+    tg.push(at(box1,T3+1.85+(r()-.5)*.03,.06+(r()-.5)*.02,u+.5,.32,.12,.97,(r()-.5)*.02,(r()-.5)*.03))
+  }
+  bunch(g,lid,tg)
+  // Small lineside signs: posts with white boards (speed, km posts).
+  const white=mat(0xe8e6de,{rough:.6})
+  for(const u of [-140,-96,-40,60,110]){box(g,steel,T3+2.3,.7,u,.06,1.4,.06);box(g,white,T3+2.3,1.35,u,.04,.35,.45)}
+  // Weeds: low tufts along the ballast shoulders and the bank's foot.
+  const wd:T.BufferGeometry[][]=[[],[],[],[]],tuft=new T.IcosahedronGeometry(1,0)
+  for(let i=0;i<900;i++){
+    const u=-200+r()*320,band=r()
+    const v=band<.35?T3+1.6+r()*.6:band<.6?T1-1.9-r()*.3:T3+3.0+r()*.6
+    const s=.08+r()*.18
+    for(let k=0;k<3;k++)wd[Math.floor(r()*4)].push(at(tuft,v+(r()-.5)*.3,s*.4,u+(r()-.5)*.3,s*(1+r()),s*(.6+r()*.8),s*(1+r())))
+  }
+  // A ragged hedge of leafy clumps on the bank, with gaps; now and then a young tree.
+  const hedge:T.BufferGeometry[][]=[[],[],[],[]]
+  for(let u=-160;u<90;u+=1.6+r()*2.4){
+    if(r()<.2)continue
+    const tree=r()<.06
+    leafy(hedge,r,T3+4.6+r()*2,.5,u,tree?2.6+r()*1.2:1.2+r()*1.2,tree?3+r()*1.5:.5+r()*.9,tree?2.6+r():1.3+r()*1.2)
+  }
+  const greens=[0x1a2b14,0x24391a,0x324c22,0x40602a]
+  for(let k=0;k<4;k++){
+    bunch(g,mat(greens[k],{rough:.95,organic:true}),hedge[k])
+    bunch(g,mat([0x34421f,0x4a5a2a,0x5c6a30,0x6f7a3a][k],{rough:.95,organic:true}),wd[k])
+  }
+}
+
 // What a real platform carries besides benches: lamp posts, boarding-position
 // marks, bins, extinguishers, a notice board, speakers and cameras on the
 // posts, a clock, cable troughs, departure signals, and signs over the stairs.
@@ -313,28 +423,9 @@ export function buildStation(season:Season,withTrain=true){
   // The grassy bank and its fence beyond track 3; poles along the line.
   const grass=weeds(true)
   box(g,grass,T3+5.5,.25,0,5,.5,840,{tile:3,step:4})
-  // Shrubs and young trees along the bank (the photo has a green hedge
-  // there), clumps of rounded mounds in two greens, with gaps.
-  {
-    const r=random(611)
-    const gm=[mat(0x223819,{rough:.95,organic:true}),mat(0x2c4720,{rough:.95,organic:true}),mat(0x385324,{rough:.95,organic:true})]
-    const geo=new T.IcosahedronGeometry(1,1)
-    for(let u=-160;u<90;u+=2.2+r()*3){
-      if(r()<.25)continue
-      const v=T3+4.2+r()*2.6,n=2+Math.floor(r()*3),big=r()<.15?2.2:1
-      for(let k=0;k<n;k++){
-        const rad=(.5+r()*.6)*big,m=new T.Mesh(geo,gm[Math.floor(r()*3)])
-        m.position.set(v+(r()-.5)*1.2,.5+rad*.55,u+(r()-.5)*1.8);m.scale.set(rad,rad*(.7+r()*.3),rad);g.add(m)
-      }
-    }
-  }
   for(let u=-400;u<=400;u+=3)box(g,fm,T3+3.2,.8,u,.05,1.2,.05)
   box(g,fm,T3+3.2,1.35,0,.05,.05,800)
-  const pole=concrete('#a29f98',false)
-  for(let u=-300;u<=300;u+=35){
-    const m=new T.Mesh(new T.CylinderGeometry(.12,.17,9,8),pole);m.position.set(T3+2.6,4.5,u);g.add(m)
-    box(g,mat(0x5d6164,{rough:.5,metal:.5}),T3+2.6,8.5,u,1.2,.07,.07)
-  }
+  lineside(g)
   stationBridge(g)
   publicBridge(g)
   clutter(g)
