@@ -12,7 +12,8 @@ const shadows=(g:T.Object3D)=>g.traverse(o=>{if(o instanceof T.Mesh){o.castShado
 function track(g:T.Group,v:number,u0:number,u1:number){
   const L=u1-u0,c=(u0+u1)/2
   // Trackbed y=0: ballast up to the sleeper tops, rails 0.16 m over it.
-  const ballast=mat(0xd9b49a,{map:'ballast_light',rough:.95})
+  // Rust-brown in the photo: iron dust from the brake shoes over grey stone.
+  const ballast=mat(0x8c705f,{map:'ballast_light',rough:.95})
   box(g,ballast,v,-.07,c,3.0,.14,L,{tile:1.2,step:4})
   box(g,ballast,v,-.12,c,3.8,.08,L,{tile:1.2,step:4})
   const rust=mat(0x6e4430,{rough:.75,metal:.3}),head=mat(0xc4c2be,{rough:.2,metal:.95})
@@ -24,7 +25,7 @@ function track(g:T.Group,v:number,u0:number,u1:number){
   }
   // Sleepers every 0.6 m, their tops just showing through the ballast.
   const n=Math.floor(L/.6)
-  const sl=new T.InstancedMesh(new T.BoxGeometry(2.0,.12,.24),concrete('#9a958c',false),n)
+  const sl=new T.InstancedMesh(new T.BoxGeometry(2.0,.12,.24),concrete('#665d55',false),n)
   const m=new T.Matrix4()
   for(let i=0;i<n;i++){m.makeTranslation(v,-.04,u0+.3+i*.6);sl.setMatrixAt(i,m)}
   sl.receiveShadow=true
@@ -48,11 +49,14 @@ function platform(g:T.Group,v0:number,v1:number,u0:number,u1:number,edges:number
 
 // Snow-melting trough between tracks 1 and 2 (the dark channel in the photo).
 function trough(g:T.Group,v:number,u0:number,u1:number){
-  const c=concrete('#7c7871',false),water=mat(0x2e3a3c,{rough:.1,metal:.3})
+  // Open above the trackbed: a dark wet channel between two low concrete
+  // walls, crossed by covers every couple of metres (the ladder in the photo).
+  const c=concrete('#7c7871',false),water=mat(0x151a1a,{rough:.7})
   const L=u1-u0,m=(u0+u1)/2
-  box(g,water,v,-.3,m,1.1,.04,L,{step:4})
-  for(const s of [-1,1])box(g,c,v+s*.62,-.14,m,.16,.36,L,{tile:2,step:4})
-  box(g,c,v,-.34,m,1.4,.08,L,{step:4})
+  box(g,water,v,-.07,m,1.1,.04,L,{step:4})
+  for(const s of [-1,1])box(g,c,v+s*.62,-.02,m,.16,.24,L,{tile:2,step:4})
+  const lid=concrete('#8a857c',false)
+  for(let u=u0+1;u<u1;u+=2.2)box(g,lid,v,.06,u,1.36,.08,.32)
 }
 
 function canopy(g:T.Group,v0:number,v1:number,u0:number,u1:number,posts:number[],y:number,roof:T.Material){
@@ -271,7 +275,7 @@ function clutter(g:T.Group){
 export function buildStation(season:Season,withTrain=true){
   const g=trackGroup()
   // Trackbed: dark gravel from the platform 1 wall to the bank beyond track 3.
-  const gravel=mat(0xb89a84,{map:'ballast_light',rough:.95})
+  const gravel=mat(0x8f735e,{map:'ballast_light',rough:.95})
   box(g,gravel,(P1.v0+T3+3)/2,-.2,0,T3+3-P1.v0+6,.2,840,{tile:1.4,step:6})
   for(const v of [T1,T2,T3])track(g,v,-420,420)
   trough(g,(T1+T2)/2,-75,75)
