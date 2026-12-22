@@ -347,12 +347,12 @@ static void setupEra(Era& e) {
     // same direction the WebGL viewer turns its sky to; bake/gi.mjs too).
     e.sun=normalize({-.748f,.407f,.524f});e.sunPower={10.8f,8.9f,6.6f};
     // Matched to the WebGL viewer (ACES, sky light from the same panorama).
-    e.fog={.56f,.67f,.84f};e.fogDensity=.0002f;e.exposure=.95f;e.grade=0;e.skyGain=1.2f;
+    e.fog={.6f,.67f,.78f};e.fogDensity=.0002f;e.exposure=.95f;e.grade=0;e.skyGain=1.38f;
     // The backdrop as bright as the light it gives (skyGain), and bluer: in
     // the photo the sky is a clear pale blue, brighter than the white walls.
-    e.skyView=1.45f;e.skySat=1.35f;e.skyPolar=.5f;e.cloudContrast=0;
+    e.skyView=1.45f;e.skySat=1.6f;e.skyPolar=.5f;e.cloudContrast=0;
     e.groundAlbedo=.24f;e.indoor={.3f,.29f,.26f};e.lampsOn=false;
-    e.glow={.22f,.2f,.17f};e.hazeDist=5000;e.bloom=.08f;e.sat=1.1f;e.contrast=1.06f;
+    e.glow={.16f,.15f,.13f};e.hazeDist=6000;e.bloom=.08f;e.sat=.94f;e.contrast=.98f;
     e.agx=true;e.autoExposure=true;e.aeBias=.35f;
     e.shadowTint={.97f,.99f,1.03f};e.lightTint={1.02f,1.0f,.98f};
   }

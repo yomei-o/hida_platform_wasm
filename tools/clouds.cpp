@@ -73,7 +73,7 @@ static inline float vn3(float x,float y,float z){
 
 // ---- the cumulus field: coverage t and local cloud depth on a map around the station
 struct CloudField{
-  float base=1400,depth=3600,cov=.56f,sigma=.03f;
+  float base=1400,depth=3600,cov=.66f,sigma=.03f;
   int N=4096;float span=160000;   // 39 m texels: coarser ones showed as blocky cloud edges
   std::vector<float> map;
   void at(float x,float z,float& t,float& H) const {

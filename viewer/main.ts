@@ -95,7 +95,7 @@ async function cloudSky(pano:T.Texture,sun:T.Vector3){
           v=v*(1.-a*k)+pow(c,vec3(2.2))*S*k;
         }
         float l=dot(v,vec3(.2126,.7152,.0722));
-        v=(vec3(l)+(v-vec3(l))*1.35)*1.0;   // WASM: 1.45 under AgX; ACES here clips sooner
+        v=(vec3(l)+(v-vec3(l))*1.6)*1.0;   // WASM: 1.45 under AgX; ACES here clips sooner
         gl_FragColor=vec4(v,1.);
       }`})
   const mesh=new T.Mesh(new T.SphereGeometry(9000,64,32),m)
@@ -108,7 +108,7 @@ async function main(){
   renderer.setPixelRatio(Math.min(devicePixelRatio,2))
   renderer.setSize(innerWidth,innerHeight)
   renderer.toneMapping=T.ACESFilmicToneMapping
-  renderer.toneMappingExposure=Number(params.get('exposure')??1.0)
+  renderer.toneMappingExposure=Number(params.get('exposure')??1.4)
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFSoftShadowMap
   document.body.prepend(renderer.domElement)
@@ -128,7 +128,7 @@ async function main(){
   const rot=srcAz-want
   scene.environment=sky
   scene.environmentRotation.set(0,rot,0)
-  scene.environmentIntensity=.62
+  scene.environmentIntensity=.72
   const sunDir=new T.Vector3(Math.cos(want)*Math.cos(SUN_EL),Math.sin(SUN_EL),Math.sin(want)*Math.cos(SUN_EL))
   // The backdrop: the baked clouds (tools/clouds.cpp) over their clear sky, the panorama
   // (which carries the same clouds, softer) above the layer. As src/render.cpp.
@@ -141,7 +141,7 @@ async function main(){
   Object.assign(sun.shadow.camera,{left:-S,right:S,top:S,bottom:-S,near:1,far:900})
   sun.shadow.bias=-.0005;sun.shadow.normalBias=.08
   scene.add(sun,sun.target)
-  scene.fog=new T.FogExp2(0xa0b8d6,.00019)   // aerial perspective on the ridges
+  scene.fog=new T.FogExp2(0xa6b4c8,.00019)   // aerial perspective on the ridges
 
   scene.add(world,train)
   if(params.get('gi')!=='0'){

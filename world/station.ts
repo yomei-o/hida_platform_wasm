@@ -13,7 +13,7 @@ function track(g:T.Group,v:number,u0:number,u1:number){
   const L=u1-u0,c=(u0+u1)/2
   // Trackbed y=0: ballast up to the sleeper tops, rails 0.16 m over it.
   // Rust-brown in the photo: iron dust from the brake shoes over grey stone.
-  const ballast=mat(0x8c705f,{map:'ballast_light',rough:.95})
+  const ballast=mat(0x7d6c60,{map:'ballast_light',rough:.95})
   box(g,ballast,v,-.07,c,3.0,.14,L,{tile:1.2,step:4})
   box(g,ballast,v,-.12,c,3.8,.08,L,{tile:1.2,step:4})
   const rust=mat(0x6e4430,{rough:.75,metal:.3}),head=mat(0xc4c2be,{rough:.2,metal:.95})

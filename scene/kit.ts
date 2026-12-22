@@ -123,7 +123,7 @@ export function walkedAsphalt(tone='#77736d'){
     // Two rectangular repairs in fresher, darker asphalt.
     const r=random(5)
     // Decades of repairs: patches of fresher and of older asphalt, sealed crack lines.
-    for(let i=0;i<5;i++){c.fillStyle=`rgba(${r()<.5?'25,25,25':'120,112,100'},${.18+r()*.15})`;c.fillRect(r()*w*.8,r()*h*.8,30+r()*140,20+r()*90)}
+    for(let i=0;i<5;i++){c.fillStyle=`rgba(${r()<.5?'25,25,25':'120,112,100'},${.07+r()*.08})`;c.fillRect(r()*w*.8,r()*h*.8,30+r()*140,20+r()*90)}
     paintPatina(c,w,h,{stains:1.6,cracks:2.2,gum:1,moss:.3,seed:31})
     // oil and water marks (dark), a lighter worn path where people walk
     for(let i=0;i<7;i++){const x=r()*w,y=r()*h,rr=20+r()*60,gg=c.createRadialGradient(x,y,0,x,y,rr);gg.addColorStop(0,`rgba(15,14,12,${.25+r()*.25})`);gg.addColorStop(1,'rgba(15,14,12,0)');c.fillStyle=gg;c.fillRect(x-rr,y-rr,2*rr,2*rr)}
@@ -495,6 +495,8 @@ export function leafMat(tone:number,kind:'needle'|'leaf'='leaf'){
       }
     },{rough:.9})
     m.alphaTest=.5;m.side=T.DoubleSide;m.userData.organic=true
+    // no mip-maps: the transparent (black) texels would bleed in and grey the leaves at a distance
+    m.map!.generateMipmaps=false;m.map!.minFilter=T.LinearFilter
     leafTex.set(key,m)
   }
   return m
