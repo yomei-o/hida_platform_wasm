@@ -508,7 +508,10 @@ void drawBand(const View& V,Frame& f,int y0,int y1,DrawStats& st,long long* coun
     for(int gy=gy0;gy<=gy1;gy++)for(int gx=gx0;gx<=gx1;gx++){
       float nx=2*(gx*G+.5f)/W-1,ny=1-2*(gy*G+.5f)/H;
       Vec3 ray=normalize(V.right*(nx/V.fx)+V.up*(ny/V.fy)-V.back);
-      grid[(size_t)(gy-gy0)*gw+gx]=e.sky.at(ray,e.sun);
+      Vec3 v=e.sky.at(ray,e.sun,false);
+      float m=std::max(v.x,std::max(v.y,v.z));
+      if(m>4)v=v*(4/m);
+      grid[(size_t)(gy-gy0)*gw+gx]=v;
     }
     for(int y=y0;y<y1;y++){
       int gy=y/G-gy0;float ty=(y%G)/(float)G;
@@ -993,11 +996,57 @@ static void bloom(const Era& e,Frame& f){
 }
 
 // optics.ts: vignette, exposure, the "shoulder" curve, saturation and sRGB.
+// AgX (Blender's, as in kamakura_crossing_wasm): a filmic curve whose
+// highlights roll off toward white without skewing hue. Out: display-referred.
+static inline void agx(float c[3]){
+  static const float inM[9]={0.842479062253094f,0.0423282422610123f,0.0423756549057051f,
+                             0.0784335999999992f,0.878468636469772f,0.0784336f,
+                             0.0792237451477643f,0.0791661274605434f,0.879142973793104f};
+  static const float outM[9]={1.19687900512017f,-0.0528968517574562f,-0.0529716355144438f,
+                              -0.0980208811401368f,1.15190312990417f,-0.0980434501171241f,
+                              -0.0990297440797205f,-0.0989611768448433f,1.15107367264116f};
+  auto mul=[](const float* M,const float* v,float* o){
+    for(int k=0;k<3;k++)o[k]=M[k]*v[0]+M[3+k]*v[1]+M[6+k]*v[2];
+  };
+  float a[3];
+  mul(inM,c,a);
+  for(float& x:a){
+    x=std::clamp((std::log2(std::max(x,1e-10f))+12.47393f)/16.5f,0.f,1.f);
+    float x2=x*x,x4=x2*x2;
+    x=15.5f*x4*x2-40.14f*x4*x+31.96f*x4-6.868f*x2*x+.4298f*x2+.1191f*x-.00232f;
+    x=std::pow(std::max(x,0.f),1.12f);
+  }
+  mul(outM,a,c);
+  for(int k=0;k<3;k++)c[k]=std::clamp(c[k],0.f,1.f);
+}
+
+// Meter the frame: log average of luminance, weighted to the centre and a
+// little below it, the sky counted at a third.
+static float meter(const Frame& f){
+  const int W=f.w,H=f.h,st=std::max(2,std::min(W,H)/90);
+  double sl=0,sw=0;
+  for(int y=st/2;y<H;y+=st)for(int x=st/2;x<W;x+=st){
+    size_t i=(size_t)y*W+x;
+    const float* c=&f.color[i*3];
+    float l=c[0]*.2126f+c[1]*.7152f+c[2]*.0722f;
+    float u=(x+.5f)/W-.5f,v=(y+.5f)/H-.58f;
+    float w=std::exp(-(u*u+v*v)*4)*(f.depth[i]>0?1.f:.35f);
+    sl+=std::log(std::clamp(l,1e-4f,12.f))*w;sw+=w;
+  }
+  return sw>0?(float)(sl/sw):std::log(.18f);
+}
+
 void tonemap(const Scene& s,int ei,Frame& f) {
   const Era& E=s.eras[ei];
   sunHaze(E,f);
   bloom(E,f);
   float exposure=E.exposure,ab=E.grade;
+  if(E.autoExposure){
+    float target=std::clamp(std::log(.18f)-meter(f)+E.aeBias*.6931472f,std::log(.05f),std::log(6.f));
+    if(f.evEra!=ei||f.frameNo==0){f.ev=target;f.evEra=ei;}
+    else f.ev+=(target-f.ev)*.06f;
+    exposure=std::exp(f.ev);
+  }
   const int W=f.w,H=f.h;
   unsigned seed=f.frameNo*2654435761u;
   int nb=std::min(H,g_pool.threads()*2);
@@ -1009,13 +1058,20 @@ void tonemap(const Scene& s,int ei,Frame& f) {
     float vig=1-(.204f-ab*.095f)*r2;
     float c[3];
     for(int k=0;k<3;k++)c[k]=std::max(0.f,f.color[i*3+k]*vig*exposure-.004f);
-    float Y=c[0]*.24f+c[1]*.68f+c[2]*.08f;
-    float t=std::clamp((Y-1)/3,0.f,1.f);t=t*t*(3-2*t)*.09f;
     float o[3];
-    for(int k=0;k<3;k++){
-      float v=c[k]+(Y-c[k])*t;
-      v=v*(v*2.46f+.04f)/(v*(v*2.43f+.76f)+.147f);
-      o[k]=std::clamp(v,0.f,1.f);
+    if(E.agx){
+      // AgX, then back to linear so the grade below works as before.
+      for(int k=0;k<3;k++)o[k]=c[k];
+      agx(o);
+      for(int k=0;k<3;k++)o[k]=o[k]<=.04045f?o[k]/12.92f:std::pow((o[k]+.055f)/1.055f,2.4f);
+    }else{
+      float Y=c[0]*.24f+c[1]*.68f+c[2]*.08f;
+      float t=std::clamp((Y-1)/3,0.f,1.f);t=t*t*(3-2*t)*.09f;
+      for(int k=0;k<3;k++){
+        float v=c[k]+(Y-c[k])*t;
+        v=v*(v*2.46f+.04f)/(v*(v*2.43f+.76f)+.147f);
+        o[k]=std::clamp(v,0.f,1.f);
+      }
     }
     float luma=o[0]*.23f+o[1]*.69f+o[2]*.08f;
     // Grade: cool shadows, warm light, a little more colour and contrast.
@@ -1029,7 +1085,7 @@ void tonemap(const Scene& s,int ei,Frame& f) {
       for(int k=0;k<3;k++)o[k]=std::clamp(.5f+(o[k]-.5f)*E.contrast,0.f,1.f);
       luma=o[0]*.23f+o[1]*.69f+o[2]*.08f;
     }
-    float sat=.868f+(1.086f-.868f)*ab;
+    float sat=E.agx?1.f:.868f+(1.086f-.868f)*ab;
     for(int k=0;k<3;k++)o[k]=luma+(o[k]-luma)*sat;
     if(ab>0){
       float sm=std::clamp((luma-.03f)/.52f,0.f,1.f);sm=sm*sm*(3-2*sm);

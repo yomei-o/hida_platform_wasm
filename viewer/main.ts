@@ -30,6 +30,8 @@ function skyTexture(b:ArrayBuffer,sat=1){
     let r=(q[i*4]+.5)*s,g=(q[i*4+1]+.5)*s,bl=(q[i*4+2]+.5)*s
     const l=r*.2126+g*.7152+bl*.0722
     r=l+(r-l)*sat;g=l+(g-l)*sat;bl=l+(bl-l)*sat
+    // The backdrop clips the panorama's sun (it stands higher than our light).
+    if(sat!==1){const m=Math.max(r,g,bl);if(m>4){r*=4/m;g*=4/m;bl*=4/m}}
     f[i*4]=Math.max(0,r);f[i*4+1]=Math.max(0,g);f[i*4+2]=Math.max(0,bl);f[i*4+3]=1
   }
   // Row 0 is the top: flip so three's equirect sees the sky up.
@@ -59,16 +61,17 @@ async function main(){
   const {world,train,ground}=await loadWorld(browserIO,s=>say('組み立て中: '+s),{normals:true})
   const scene=new T.Scene()
   const sky=skyTexture(skyB)
-  // Turn the panorama so its sun (48 deg up) stands in the south-south-west.
-  const SUN_U=.5952,SUN_EL=48*Math.PI/180
+  // Turn the panorama so its sun stands in the south-west (bearing 235).
+  // (The panorama's sun is 48 deg up; the light comes lower, 30 deg, as in WASM.)
+  const SUN_U=.5952,SUN_EL=30*Math.PI/180
   const srcAz=(SUN_U-.5)*Math.PI*2
-  const want=Math.atan2(.94,-.34)           // azimuth of the wanted sun direction (x,z)
+  const want=Math.atan2(.574,-.819)           // azimuth of the wanted sun direction (x,z)
   const rot=srcAz-want
   scene.background=skyTexture(skyB,1.35);scene.environment=sky
   scene.backgroundRotation.set(0,rot,0);scene.environmentRotation.set(0,rot,0)
   scene.backgroundIntensity=1.4;scene.environmentIntensity=.75
   const sunDir=new T.Vector3(Math.cos(want)*Math.cos(SUN_EL),Math.sin(SUN_EL),Math.sin(want)*Math.cos(SUN_EL))
-  const sun=new T.DirectionalLight(0xfff1df,3.2)
+  const sun=new T.DirectionalLight(0xffe6c8,3.4)
   sun.castShadow=params.get('shadow')!=='0'
   sun.shadow.mapSize.set(4096,4096)
   const S=140

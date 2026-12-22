@@ -208,12 +208,12 @@ static float smoothstep(float a,float b,float x) {
 }
 static Vec3 mixv(Vec3 a,Vec3 b,float t){return a+(b-a)*t;}
 
-Vec3 Sky::at(Vec3 ray,Vec3 sun) const {
+Vec3 Sky::at(Vec3 ray,Vec3 sun,bool tilt) const {
   if(!w)return {.5f,.5f,.5f};
   float elev=std::asin(std::clamp(ray.y,-1.f,1.f));
   float azi=std::atan2(ray.z,ray.x)-std::atan2(sun.z,sun.x);
   // Tilt the panorama so its sun sits at our sun's height; the zenith stays.
-  if(elevSun>-1){
+  if(tilt&&elevSun>-1){
     float sh=std::asin(std::clamp(sun.y,-1.f,1.f));
     elev-=(sh-elevSun)*(1-smoothstep(sh,1.55f,elev));
   }
@@ -292,16 +292,19 @@ static void setupEra(Era& e) {
   }else{
     // Summer afternoon: the sun low in the south-west, behind the view
     // down the line, so the town and the slopes catch it from the side.
-    // Late spring, late morning: the sun high in the south-south-west
-    // (the same direction the WebGL viewer turns its sky to).
-    e.sun=normalize({-.2275f,.7431f,.629f});e.sunPower={9.6f,9.2f,8.4f};
+    // Late spring, late afternoon: the sun 30 deg up in the south-west
+    // (bearing 235), raking across the yard from behind the camera's right,
+    // so walls, roofs and the slopes are modelled by light and shade (the
+    // same direction the WebGL viewer turns its sky to; bake/gi.mjs too).
+    e.sun=normalize({-.709f,.5f,.497f});e.sunPower={10.2f,9.0f,7.4f};
     // Matched to the WebGL viewer (ACES, sky light from the same panorama).
     e.fog={.7f,.77f,.85f};e.fogDensity=.00028f;e.exposure=.95f;e.grade=0;e.skyGain=1.45f;
     // The backdrop as bright as the light it gives (skyGain), and bluer: in
     // the photo the sky is a clear pale blue, brighter than the white walls.
     e.skyView=1.45f;e.skySat=1.35f;
     e.groundAlbedo=.24f;e.indoor={.3f,.29f,.26f};e.lampsOn=false;
-    e.glow={.22f,.2f,.17f};e.hazeDist=2200;e.bloom=.08f;e.sat=1.0f;e.contrast=1.03f;
+    e.glow={.22f,.2f,.17f};e.hazeDist=2200;e.bloom=.08f;e.sat=1.18f;e.contrast=1.06f;
+    e.agx=true;e.autoExposure=true;e.aeBias=.5f;
     e.shadowTint={.97f,.99f,1.03f};e.lightTint={1.02f,1.0f,.98f};
   }
 }

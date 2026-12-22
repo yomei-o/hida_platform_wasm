@@ -101,7 +101,10 @@ struct Sky {
   std::vector<float> rgb;
   float uSun=.595f;  // where the sun's azimuth sits in the panorama
   float elevSun=-9;  // the sun's elevation in the panorama (found at load)
-  Vec3 at(Vec3 ray,Vec3 sun) const;
+  // tilt: lift the panorama so its sun sits at our sun's height (for light).
+  // The backdrop is drawn untilted (its clouds where the photographer saw
+  // them) with the panorama's own sun disc clipped.
+  Vec3 at(Vec3 ray,Vec3 sun,bool tilt=true) const;
 };
 
 struct Shadow {
@@ -117,6 +120,11 @@ struct Era {
   float groundAlbedo=.2f;
   float skyGain=1;          // scales the sky's light on surfaces (not the sky itself)
   float skyView=1,skySat=1; // the sky as seen: brightness and colour of the backdrop
+  // AgX tone curve and auto exposure (from kamakura_crossing_wasm). With
+  // autoExposure the exposure meters the frame (centre-weighted, sky counted
+  // less) to mid-grey, times 2^aeBias; `exposure` is then unused.
+  bool agx=false,autoExposure=false;
+  float aeBias=0;
   // The look: sunlit haze toward the sun, bloom, and a colour grade.
   Vec3 glow{0,0,0};         // in-scattered sunlight at full haze, looking at the sun
   float hazeDist=900;       // metres for the haze to reach 63 %
@@ -202,6 +210,7 @@ struct Frame {
   int era=-1;
   struct View { Vec3 pos,right,up,back; float fx=1,fy=1,jx=0,jy=0; bool valid=false; } cur,prev;
   unsigned frameNo=0;
+  float ev=0; int evEra=-1;    // auto exposure (log gain), smoothed over frames
   void resize(int W,int H);
 };
 

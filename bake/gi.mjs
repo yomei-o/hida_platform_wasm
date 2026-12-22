@@ -1,6 +1,6 @@
 // node gi.mjs — bake indirect light for the station area (two bounces) into
 // assets/data/gi.bin, on all cores. Units are the WASM renderer's ('day' era):
-// sun irradiance (9.6, 9.2, 8.4), sky = the summer panorama x 1.45.
+// sun irradiance (10.2, 9.0, 7.4), sky = the summer panorama x 1.45.
 // gi.bin: 'HGI1', u32 nu nv ny, f32 u0 v0 y0 pu pv py, then
 //   float32 [iy][iv][iu][face 6][rgb]  (radiance-equivalent: irradiance / pi; -1 = inside a solid)
 import { build } from 'esbuild'
@@ -35,8 +35,8 @@ const uSun=((at%skyW)+.5)/skyW,elevSun=(.5-(Math.floor(at/skyW)+.5)/skyH)*Math.P
 const share=a=>{const s=new SharedArrayBuffer(a.byteLength);new Uint8Array(s).set(new Uint8Array(a.buffer,a.byteOffset,a.byteLength));return s}
 const posS=share(pos),albS=share(alb)
 const G={u0:-112,v0:-42,y0:-.5,nu:146,nv:66,ny:12,pu:1.25,pv:1.25,py:1.0}
-const sunL=Math.hypot(-.2275,.7431,.629),sun=[-.2275/sunL,.7431/sunL,.629/sunL]
-const P={...G,D:[.7883,.6153],N:[.6153,-.7883],sun,sunE:[9.6,9.2,8.4],skyGain:1.45,uSun,elevSun,
+const sunL=Math.hypot(-.709,.5,.497),sun=[-.709/sunL,.5/sunL,.497/sunL]
+const P={...G,D:[.7883,.6153],N:[.6153,-.7883],sun,sunE:[10.2,9.0,7.4],skyGain:1.45,uSun,elevSun,
   rays:Number(process.env.RAYS??48),ambient:[1.9,2.05,2.3]}
 const total=G.nu*G.nv*G.ny
 async function pass(n,prev){
