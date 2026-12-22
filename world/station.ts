@@ -1,0 +1,237 @@
+// The station in the track frame (local x = v across, local z = u along).
+// Positions from GSI / OSM (see frame.ts); looks from photos of the station.
+import * as T from 'three'
+import { box, span, mat, concrete, canvasMat, siding, plaster, checker, random, FONT, type Season } from '../scene/kit'
+import { buildBuilding } from '../scene/building'
+import { buildTrain } from '../scene/train'
+import { BLD as OLD_BLD } from '../scene/layout'
+import { trackGroup, T1, T2, T3, P1, ISL, RAIL, PLAT, BLD, FB_U, NB, DECK } from './frame'
+
+const shadows=(g:T.Object3D)=>g.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=true;o.receiveShadow=true}})
+
+function track(g:T.Group,v:number,u0:number,u1:number){
+  const L=u1-u0,c=(u0+u1)/2
+  // Trackbed y=0: ballast up to the sleeper tops, rails 0.16 m over it.
+  const ballast=mat(0xd9b49a,{map:'ballast_light',rough:.95})
+  box(g,ballast,v,-.07,c,3.0,.14,L,{tile:1.2,step:4})
+  box(g,ballast,v,-.12,c,3.8,.08,L,{tile:1.2,step:4})
+  const rust=mat(0x6e4430,{rough:.75,metal:.3}),head=mat(0xc4c2be,{rough:.2,metal:.95})
+  for(const s of [-1,1]){
+    const x=v+s*.5335
+    box(g,rust,x,.035,c,.13,.03,L,{step:8})
+    box(g,rust,x,.09,c,.03,.08,L,{step:8})
+    box(g,head,x,RAIL-.017,c,.066,.034,L,{step:8})
+  }
+  // Sleepers every 0.6 m, their tops just showing through the ballast.
+  const n=Math.floor(L/.6)
+  const sl=new T.InstancedMesh(new T.BoxGeometry(2.0,.12,.24),concrete('#9a958c',false),n)
+  const m=new T.Matrix4()
+  for(let i=0;i<n;i++){m.makeTranslation(v,-.04,u0+.3+i*.6);sl.setMatrixAt(i,m)}
+  sl.receiveShadow=true
+  g.add(sl)
+}
+
+function platform(g:T.Group,v0:number,v1:number,u0:number,u1:number,edges:number[]){
+  // Platform tops are dark asphalt in the photos, with concrete edges.
+  const top=mat(0x56534f,{map:'asphalt_02',rough:.85}),side=concrete('#8e8a83')
+  span(g,side,v0,0,u0,v1,PLAT-.1,u1,2)
+  const lip=.1
+  const a=edges.includes(v0)?v0-lip:v0,b=edges.includes(v1)?v1+lip:v1
+  box(g,top,(a+b)/2,PLAT-.05,(u0+u1)/2,b-a,.1,u1-u0,{tile:2,step:1.6})
+  const white=mat(0xe9e7e1,{rough:.6}),yellow=mat(0xe3b423,{rough:.55})
+  for(const e of edges){
+    const s=e===v0?1:-1,ex=e===v0?a:b
+    box(g,white,ex+s*.12,PLAT+.004,(u0+u1)/2,.24,.01,u1-u0,{step:4})
+    box(g,yellow,ex+s*.9,PLAT+.007,(u0+u1)/2,.3,.012,u1-u0,{step:4})
+  }
+}
+
+// Snow-melting trough between tracks 1 and 2 (the dark channel in the photo).
+function trough(g:T.Group,v:number,u0:number,u1:number){
+  const c=concrete('#7c7871',false),water=mat(0x2e3a3c,{rough:.1,metal:.3})
+  const L=u1-u0,m=(u0+u1)/2
+  box(g,water,v,-.3,m,1.1,.04,L,{step:4})
+  for(const s of [-1,1])box(g,c,v+s*.62,-.14,m,.16,.36,L,{tile:2,step:4})
+  box(g,c,v,-.34,m,1.4,.08,L,{step:4})
+}
+
+function canopy(g:T.Group,v0:number,v1:number,u0:number,u1:number,posts:number[],y:number,roof:T.Material){
+  const steel=mat(0x6d7678,{rough:.5,metal:.5})
+  for(const pv of posts)for(let u=u0+1.5;u<=u1-1.4;u+=6.5)box(g,steel,pv,(PLAT+y)/2,u,.18,y-PLAT,.18)
+  for(let u=u0+1.5;u<=u1-1.4;u+=6.5)box(g,steel,(v0+v1)/2,y-.1,u,v1-v0,.18,.12)
+  box(g,roof,(v0+v1)/2,y+.05,(u0+u1)/2,v1-v0,.07,u1-u0,{tile:1.6,step:2,rz:.04})
+  box(g,mat(0xdcdad2,{rough:.8}),(v0+v1)/2,y-.02,(u0+u1)/2,v1-v0-.1,.02,u1-u0-.1,{step:2})
+  const tube=mat(0xf4f1e6,{emissive:0xfff1d6,glow:2.2,lamp:true})
+  for(let u=u0+2;u<u1-1;u+=4)box(g,tube,(v0+v1)/2,y-.08,u,.12,.05,1.2)
+}
+
+function stairs(g:T.Group,v:number,uTop:number,uBot:number,yTop:number,yBot:number,w:number,m:T.Material){
+  const n=Math.round((yTop-yBot)/.17),run=(uBot-uTop)/n,rise=(yTop-yBot)/n
+  for(let i=0;i<n;i++)box(g,m,v,yTop-rise*i-.085,uTop+run*(i+.5),w,.17,Math.abs(run)+.01)
+  const L=Math.hypot(uBot-uTop,yTop-yBot),ang=Math.atan2(yTop-yBot,Math.abs(uBot-uTop))*Math.sign(uBot-uTop)
+  box(g,m,v,(yTop+yBot)/2-.3,(uTop+uBot)/2,w,.18,L,{rx:ang})
+}
+
+// The footbridge between platform 1 and the island, roofed and glazed.
+function stationBridge(g:T.Group){
+  const wall=siding('#ded8c6',14),frame=mat(0x4a4f52,{rough:.5,metal:.5})
+  const glass=mat(0x9fb3be,{opacity:.3,rough:.05,metal:.2})
+  const roof=siding('#5f6b66',10,{roof:true}),floorM=checker('#5b4636','#cdbf9f')
+  const v0=P1.v0+.6,v1=ISL.v1-1.2,u0=FB_U-1.4,u1=FB_U+1.4
+  span(g,frame,v0,DECK-.5,u0,v1,DECK-.12,u1)
+  span(g,floorM,v0,DECK-.12,u0+.05,v1,DECK,u1-.05,.9)
+  const top=DECK+2.6
+  for(const u of [u0,u1]){
+    span(g,wall,v0,DECK,u-.04,v1,DECK+1.1,u+.04,1.5)
+    span(g,wall,v0,DECK+2.15,u-.04,v1,top,u+.04,1.5)
+    box(g,glass,(v0+v1)/2,DECK+1.62,u,v1-v0,1.05,.02)
+    for(let v=v0;v<=v1+.01;v+=1.6)box(g,frame,v,DECK+1.62,u,.06,1.05,.08)
+  }
+  for(const v of [v0,v1])span(g,wall,v-.04,DECK,u0,v+.04,top,u1,1.5)
+  box(g,roof,(v0+v1)/2,top+.06,FB_U,v1-v0+.5,.1,3.3,{tile:1.6})
+  // Columns down between the tracks and on the platforms.
+  for(const v of [P1.v1-.4,(T1+T2)/2,ISL.v0+.4])for(const u of [u0+.2,u1-.2])box(g,frame,v,(DECK-.5)/2,u,.25,DECK-.5,.25)
+  // Stairs down to each platform toward the building (north-west), roofed.
+  const stepM=concrete('#a8a59e',false)
+  for(const v of [P1.v0+1.6,ISL.v1-2.0]){
+    stairs(g,v,u0,u0-8.2,DECK,PLAT,1.8,stepM)
+    const L=Math.hypot(8.2,DECK-PLAT),ang=Math.atan2(DECK-PLAT,8.2)
+    for(const s of [-1,1])box(g,wall,v+s*.95,(DECK+PLAT)/2+.6,u0-4.1,.06,1.2,L,{rx:-ang})
+    box(g,roof,v,(DECK+PLAT)/2+2.4,u0-4.1,2.4,.08,L,{rx:-ang})
+  }
+}
+
+// The public footbridge north-west of the station: open, with steel mesh
+// fences, a long ramp and stairs down to the station side, stairs on the far side.
+function publicBridge(g:T.Group){
+  const steel=mat(0x6d7f7c,{rough:.5,metal:.45}),deckM=mat(0x7d7a74,{map:'asphalt_02',rough:.9})
+  const paint=mat(0xb5bfbb,{rough:.5,metal:.3})
+  const mesh=canvasMat(64,64,(c,w,h)=>{
+    c.clearRect(0,0,w,h);c.strokeStyle='rgba(80,96,94,1)';c.lineWidth=2.4
+    for(let i=-w;i<w*2;i+=12){c.beginPath();c.moveTo(i,0);c.lineTo(i+h,h);c.stroke();c.beginPath();c.moveTo(i,h);c.lineTo(i+h,0);c.stroke()}
+  },{repeat:true})
+  mesh.transparent=true;mesh.alphaTest=.3;mesh.side=T.DoubleSide
+  const u=NB.u,w=2.6,{v0,v1}=NB
+  span(g,steel,v0,DECK-.9,u-w/2,v1,DECK-.12,u+w/2)
+  span(g,deckM,v0,DECK-.12,u-w/2+.05,v1,DECK,u+w/2-.05,2)
+  // Piers between the tracks.
+  for(const v of [v0+.4,(T1+T2)/2+.3,(ISL.v0+ISL.v1)/2,T3+2.6,v1-.4])box(g,steel,v,(DECK-.9)/2,u,.45,DECK-.9,1.4)
+  const fence=(a:T.Vector3Like,b:T.Vector3Like,h:number)=>{
+    const L=Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z)
+    const grp=new T.Group()
+    box(grp,paint,0,.35,0,L,.7,.04,{tile:2})
+    box(grp,steel,0,h,0,L,.06,.1)
+    const m=box(grp,mesh,0,(h+.7)/2,0,L,h-.7,.01)
+    const uv=m.geometry.attributes.uv,p=m.geometry.attributes.position
+    for(let i=0;i<uv.count;i++)uv.setXY(i,p.getX(i)/.3,p.getY(i)/.3)
+    for(let x=-L/2;x<=L/2+.01;x+=2)box(grp,steel,x,h/2,0,.07,h,.07)
+    grp.position.set((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2)
+    grp.rotation.order='YZX'
+    grp.rotation.y=Math.atan2(-(b.z-a.z),b.x-a.x)
+    grp.rotation.z=Math.atan2(b.y-a.y,Math.hypot(b.x-a.x,b.z-a.z))
+    g.add(grp)
+  }
+  for(const s of [-1,1])fence({x:v0,y:DECK,z:u+s*(w/2-.05)},{x:v1,y:DECK,z:u+s*(w/2-.05)},1.25)
+  const stepM=concrete('#9d9a93',false)
+  // Station side: stairs to the north-west, a long ramp toward the station.
+  const sv=v0-1.3
+  span(g,deckM,sv-1.3,DECK-.12,u-w/2,v0,DECK,u+w/2,2)
+  stairs(g,sv,u-w/2,u-w/2-10,DECK,0,2.2,stepM)
+  const rampL=29,ang=Math.atan2(DECK,rampL)
+  box(g,deckM,sv,DECK/2-.06,u+w/2+rampL/2,2.2,.12,Math.hypot(rampL,DECK),{rx:ang,tile:2})
+  for(const s of [-1,1]){
+    fence({x:sv+s*1.1,y:DECK,z:u+w/2},{x:sv+s*1.1,y:0,z:u+w/2+rampL},1.2)
+    fence({x:sv+s*1.1,y:DECK,z:u-w/2},{x:sv+s*1.1,y:0,z:u-w/2-10},1.2)
+  }
+  for(let k=1;k<5;k++)box(g,steel,sv,(DECK*(1-k/5))/2,u+w/2+rampL*k/5,.3,DECK*(1-k/5),.3)
+  // Far side: two flights along v with a landing.
+  const mid=DECK/2
+  const q0=v1,q1=v1+9.5,q2=q1+1.6,q3=q2+9.5
+  const run=(a:number,b:number,ya:number,yb:number)=>{
+    const n=Math.round((ya-yb)/.17),r=(b-a)/n,rs=(ya-yb)/n
+    for(let i=0;i<n;i++)box(g,stepM,a+r*(i+.5),ya-rs*i-.085,u,Math.abs(r)+.01,.17,2.2)
+  }
+  run(q0,q1,DECK,mid);span(g,stepM,q1,mid-.2,u-1.1,q2,mid,u+1.1);run(q2,q3,mid,0)
+  for(const s of [-1,1]){fence({x:q0,y:DECK,z:u+s*1.1},{x:q1,y:mid,z:u+s*1.1},1.2);fence({x:q2,y:mid,z:u+s*1.1},{x:q3,y:0,z:u+s*1.1},1.2)}
+  box(g,steel,(q1+q2)/2,(mid-.2)/2,u,.4,mid-.2,1.4)
+}
+
+function nameBoard(){
+  return canvasMat(1024,448,(c,w,h)=>{
+    c.fillStyle='#fbfbf8';c.fillRect(0,0,w,h)
+    c.fillStyle='#e8701a';c.fillRect(0,0,w,22)
+    c.fillStyle='#1d1d1d';c.textAlign='center';c.textBaseline='middle'
+    c.font=`700 150px ${FONT}`;c.fillText('ひだふるかわ',w/2,140)
+    c.font=`500 56px ${FONT}`;c.fillText('飛驒古川',w/2,250)
+    c.font=`400 40px ${FONT}`;c.fillText('Hida-Furukawa',w/2,305)
+    c.fillStyle='#e8701a';c.fillRect(0,340,w,62)
+    c.fillStyle='#fff';c.font=`600 38px ${FONT}`
+    c.textAlign='left';c.fillText('◀ すぎさき',24,372);c.textAlign='right';c.fillText('ひだこくふ ▶',w-24,372)
+  },{rough:.5,clean:true})
+}
+
+export function buildStation(season:Season){
+  const g=trackGroup()
+  // Trackbed: dark gravel from the platform 1 wall to the bank beyond track 3.
+  const gravel=mat(0xb89a84,{map:'ballast_light',rough:.95})
+  box(g,gravel,(P1.v0+T3+3)/2,-.2,0,T3+3-P1.v0+6,.2,840,{tile:1.4,step:6})
+  for(const v of [T1,T2,T3])track(g,v,-420,420)
+  trough(g,(T1+T2)/2,-75,75)
+  platform(g,P1.v0,P1.v1,P1.u0,P1.u1,[P1.v1])
+  platform(g,ISL.v0,ISL.v1,ISL.u0,ISL.u1,[ISL.v0,ISL.v1])
+  // Platform 1's north-west end: a short flight of steps down to the path,
+  // with handrails (bottom right in the photo from the footbridge).
+  const stepM=concrete('#9c9993',false),rail=mat(0xd9dcdc,{rough:.4,metal:.5})
+  for(let i=0;i<6;i++)box(g,stepM,P1.v0+1.0,PLAT-.09-i*.18,P1.u0-.15-i*.3,1.4,.18,.3)
+  for(const v of [P1.v0+.25,P1.v0+1.75])box(g,rail,v,PLAT+.45,P1.u0-.9,.05,.05,1.9,{rx:-.5})
+  for(const u of [P1.u0+.2,P1.u0+6])box(g,rail,(P1.v0+P1.v1)/2,PLAT+1.0,u,P1.v1-P1.v0-.3,.05,.05)
+  for(const [v,u] of [[P1.v0+.2,P1.u0+.2],[P1.v1-.2,P1.u0+.2],[P1.v0+.2,P1.u0+6],[P1.v1-.2,P1.u0+6]])box(g,rail,v,PLAT+.5,u,.06,1,.06)
+  // Canopies (GSI open-sided structures): over platform 1, a short one on the island.
+  const roof=siding('#5e6a6a',10,{roof:true}),green=siding('#4f7a62',10,{roof:true})
+  canopy(g,P1.v0,P1.v1+.2,BLD.u0,21,[P1.v0+.8],PLAT+3.1,roof)
+  canopy(g,ISL.v0+.3,ISL.v1-.3,0,22,[(ISL.v0+ISL.v1)/2],PLAT+3.0,green)
+  // A waiting shelter on the island under the canopy.
+  const sh=plaster('#ece7da')
+  span(g,sh,ISL.v0+1.5,PLAT,8,ISL.v1-1.5,PLAT+2.4,13,1.5)
+  box(g,mat(0x2a3238,{rough:.1,metal:.4}),ISL.v0+1.48,PLAT+1.5,10.5,.03,1,3.5)
+  // Benches, name boards.
+  const seat=mat(0xe0742a,{rough:.45}),post=mat(0x5d666a,{rough:.5,metal:.5})
+  for(const [v,u] of [[P1.v0+.6,-6],[P1.v0+.6,4],[(ISL.v0+ISL.v1)/2,-6],[(ISL.v0+ISL.v1)/2,16]])
+    for(let i=0;i<4;i++)box(g,seat,v,PLAT+.45,u-.75+i*.5,.42,.08,.44)
+  const nb=nameBoard()
+  for(const [v,u,ry] of [[P1.v0+1.2,40,Math.PI/2],[(ISL.v0+ISL.v1)/2+.05,-30,Math.PI/2],[(ISL.v0+ISL.v1)/2-.05,-30,-Math.PI/2]] as [number,number,number][]){
+    const b=new T.Mesh(new T.PlaneGeometry(2,.875),nb);b.position.set(v,PLAT+1.75,u);b.rotation.y=ry;g.add(b)
+    for(const s of [-1,1])box(g,post,v,PLAT+1.1,u+s*.95,.08,2.2,.08)
+  }
+  // Fence along the back of platform 1 beyond the building, and along the bank.
+  const fm=mat(0x6f7a7c,{rough:.5,metal:.4})
+  for(const [a,b] of [[P1.u0,BLD.u0-10],[21,P1.u1]]){
+    box(g,fm,P1.v0-.05,PLAT+1.1,(a+b)/2,.05,.05,b-a);for(let u=a;u<=b;u+=2)box(g,fm,P1.v0-.05,PLAT+.55,u,.05,1.1,.05)
+  }
+  // The grassy bank and its fence beyond track 3; poles along the line.
+  const grass=mat(0x55782f,{rough:.95})
+  box(g,grass,T3+5.5,.25,0,5,.5,840,{tile:3,step:4})
+  for(let u=-400;u<=400;u+=3)box(g,fm,T3+3.2,.8,u,.05,1.2,.05)
+  box(g,fm,T3+3.2,1.35,0,.05,.05,800)
+  const pole=concrete('#a29f98',false)
+  for(let u=-300;u<=300;u+=35){
+    const m=new T.Mesh(new T.CylinderGeometry(.12,.17,9,8),pole);m.position.set(T3+2.6,4.5,u);g.add(m)
+    box(g,mat(0x5d6164,{rough:.5,metal:.5}),T3+2.6,8.5,u,1.2,.07,.07)
+  }
+  stationBridge(g)
+  publicBridge(g)
+  // The station building (scene/building.ts builds it facing +x along z):
+  // turn it to face the forecourt (south-west, -v) along the platform.
+  const bg=new T.Group()
+  buildBuilding(bg,season)
+  bg.rotation.y=Math.PI
+  bg.position.set(BLD.v1+OLD_BLD.x0,0,(BLD.u0+BLD.u1)/2)
+  g.add(bg)
+  // The train: three cars on track 2, as in the photo from the footbridge.
+  const tr=buildTrain()
+  tr.position.set(T1,RAIL-.33,-2)
+  g.add(tr)
+  shadows(g)
+  void random;void T1
+  return g
+}

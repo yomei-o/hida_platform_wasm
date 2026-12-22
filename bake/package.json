@@ -6,8 +6,10 @@
     "bake": "node bake.mjs"
   },
   "dependencies": {
+    "@mapbox/vector-tile": "^2.0.3",
     "@napi-rs/canvas": "1.2.1",
     "esbuild": "0.25.10",
+    "pbf": "^4.0.1",
     "three": "0.187.0"
   },
   "devDependencies": {

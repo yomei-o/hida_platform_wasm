@@ -8,8 +8,11 @@ export type Season='summer'|'winter'
 const surfaces=new Map<string,T.Texture>()
 export const SURFACES=['asphalt_02','ballast','concrete_floor','concrete_floor_worn_001','concrete_moss',
   'corrugated_iron','forest_floor','rusty_metal_04']
-export async function loadSurfaces(read:(name:string)=>Promise<T.Texture>){
+// Normal maps, for the WebGL viewer only (the software renderer lights per vertex).
+export const NORMALS=['asphalt_02_nor','concrete_floor_nor','corrugated_iron_nor','ballast_light']
+export async function loadSurfaces(read:(name:string)=>Promise<T.Texture>,normals=false){
   for(const n of SURFACES)if(!surfaces.has(n))surfaces.set(n,await read(n))
+  if(normals)for(const n of NORMALS)if(!surfaces.has(n))surfaces.set(n,await read(n))
 }
 export function surface(name:string){
   const t=surfaces.get(name)
@@ -27,6 +30,7 @@ export function mat(color:T.ColorRepresentation,o:MatOpts={}){
   if(!m){
     m=new T.MeshStandardMaterial({color,roughness:o.rough??.8,metalness:o.metal??0,
       map:o.map?surface(o.map):null,side:o.side??T.FrontSide})
+    if(o.map&&surfaces.has(o.map+'_nor'))m.normalMap=surfaces.get(o.map+'_nor')!
     if(o.emissive!==undefined){m.emissive=new T.Color(o.emissive);m.emissiveIntensity=o.glow??1}
     if(o.opacity!==undefined&&o.opacity<1){m.transparent=true;m.opacity=o.opacity;m.depthWrite=false}
     if(o.lamp)m.userData.lamp=true

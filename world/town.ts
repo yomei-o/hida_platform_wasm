@@ -1,0 +1,220 @@
+// The town from GSI building footprints. Each footprint is raised to a
+// height that suits its kind (ordinary 1-2 storeys, sturdy 2-4, open sheds),
+// and small, nearly rectangular ones get a gable or hipped roof on their
+// best-fit rectangle — the Furukawa townscape is pitched metal and tile roofs.
+import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { Ground } from './ground'
+import { toTrack } from './frame'
+
+type Bld={c:number,g:[number,number][][]}
+function rand(seed:number){return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)}
+
+// Minimum-area rectangle of a convex-ish ring: (centre, axis angle, half sizes).
+function bestRect(pts:[number,number][]){
+  let best={a:0,cx:0,cz:0,hw:0,hd:0,area:1e18}
+  for(let i=0;i<pts.length-1;i++){
+    const dx=pts[i+1][0]-pts[i][0],dz=pts[i+1][1]-pts[i][1]
+    if(dx*dx+dz*dz<.04)continue
+    const a=Math.atan2(dz,dx),c=Math.cos(a),s=Math.sin(a)
+    let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9
+    for(const [x,z] of pts){const u=x*c+z*s,v=-x*s+z*c;u0=Math.min(u0,u);u1=Math.max(u1,u);v0=Math.min(v0,v);v1=Math.max(v1,v)}
+    const area=(u1-u0)*(v1-v0)
+    if(area<best.area){const cu=(u0+u1)/2,cv=(v0+v1)/2;best={a,cx:cu*c-cv*s,cz:cu*s+cv*c,hw:(u1-u0)/2,hd:(v1-v0)/2,area}}
+  }
+  return best
+}
+function ringArea(r:[number,number][]){let s=0;for(let i=0;i<r.length-1;i++)s+=r[i][0]*r[i+1][1]-r[i+1][0]*r[i][1];return s/2}
+
+const WALLS=[0xefebe2,0xe9e3d6,0xd9d4c8,0xc9c6bf,0xb8bcbd,0x9a968f,0x8a7a68,0xe2d9c6,0xf2f0ea]
+const ROOFS=[0x3a3634,0x4a3a32,0x5b4233,0x2e3238,0x6a4a38,0x3d4a52,0x4f4a45,0x6e3e2c,0x5d6064,0x7a5a42]
+
+// Walls get a facade texture: storeys, windows, a dark base.
+function facadeTexture(){
+  const c=document.createElement('canvas');c.width=256;c.height=256
+  const g=c.getContext('2d')!
+  g.fillStyle='#fff';g.fillRect(0,0,256,256)
+  const r=rand(9)
+  // Two storeys per texture height (5.6 m), windows on a 1.8 m rhythm.
+  for(let f=0;f<2;f++)for(let k=0;k<4;k++){
+    if(r()<.25)continue
+    const x=k*64+10+r()*8,y=f*128+34,w=36+r()*10,h=44
+    g.fillStyle='#8b9398';g.fillRect(x-3,y-3,w+6,h+6)
+    g.fillStyle=r()<.5?'#2a3238':'#3b454c';g.fillRect(x,y,w,h)
+    g.fillStyle='rgba(255,255,255,.18)';g.fillRect(x,y,w,h*.35)
+    g.fillStyle='#9aa1a4';g.fillRect(x+w/2-1,y,2,h)
+  }
+  for(let f=0;f<2;f++){g.fillStyle='rgba(60,50,40,.35)';g.fillRect(0,f*128+120,256,5)}
+  g.fillStyle='rgba(40,35,30,.25)';g.fillRect(0,236,256,20)
+  for(let i=0;i<3000;i++){g.fillStyle=`rgba(0,0,0,${r()*.05})`;g.fillRect(r()*256,r()*256,2,2)}
+  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8
+  return t
+}
+// Plaster with dark timber posts and rails, lattice windows: the Furukawa look.
+function timberTexture(){
+  const c=document.createElement('canvas');c.width=256;c.height=256
+  const g=c.getContext('2d')!
+  const r=rand(17)
+  g.fillStyle='#fff';g.fillRect(0,0,256,256)
+  for(let i=0;i<2000;i++){g.fillStyle=`rgba(120,100,70,${r()*.05})`;g.fillRect(r()*256,r()*256,3,3)}
+  g.fillStyle='#3a2a1e'
+  for(const x of [0,64,128,192])g.fillRect(x,0,7,256)
+  for(const y of [0,118,128,250])g.fillRect(0,y,256,6)
+  // Lower storey: wooden lattice front (koshi) on part of it.
+  for(let x=140;x<250;x+=5)g.fillRect(x,150,2,80)
+  g.fillRect(138,148,112,4);g.fillRect(138,228,112,4)
+  // Windows.
+  for(const [x,y] of [[16,30],[80,30],[16,160],[208,30]]){g.fillStyle='#2b2f31';g.fillRect(x,y,40,52);g.fillStyle='#3a2a1e';g.fillRect(x+18,y,3,52);g.fillRect(x,y+24,40,3)}
+  g.fillStyle='rgba(40,30,20,.35)';g.fillRect(0,236,256,20)
+  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8
+  return t
+}
+function roofTexture(){
+  const c=document.createElement('canvas');c.width=128;c.height=128
+  const g=c.getContext('2d')!
+  g.fillStyle='#fff';g.fillRect(0,0,128,128)
+  for(let x=0;x<128;x+=8){const gr=g.createLinearGradient(x,0,x+8,0);gr.addColorStop(0,'rgba(255,255,255,.0)');gr.addColorStop(.5,'rgba(0,0,0,.22)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(x,0,8,128)}
+  const r=rand(3);for(let i=0;i<400;i++){g.fillStyle=`rgba(90,60,40,${r()*.12})`;g.fillRect(r()*128,r()*128,2,6)}
+  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8
+  return t
+}
+
+export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:number)=>boolean){
+  const r=rand(1934)
+  const walls:T.BufferGeometry[]=[],timber:T.BufferGeometry[]=[],roofs:T.BufferGeometry[]=[],flat:T.BufferGeometry[]=[]
+  const col=new T.Color()
+  const paint=(g:T.BufferGeometry,hex:number,jit:number)=>{
+    col.setHex(hex).multiplyScalar(1-jit/2+r()*jit)
+    const n=g.attributes.position.count,a=new Float32Array(n*3)
+    for(let i=0;i<n;i++){a[i*3]=col.r;a[i*3+1]=col.g;a[i*3+2]=col.b}
+    g.setAttribute('color',new T.BufferAttribute(a,3))
+    return g
+  }
+  let count=0
+  for(const b of data.buildings){
+    const ring=b.g[0]
+    if(!ring||ring.length<4)continue
+    let cx=0,cz=0;for(const p of ring){cx+=p[0];cz+=p[1]};cx/=ring.length;cz/=ring.length
+    if(Math.hypot(cx,cz)>1050||skip(cx,cz))continue
+    const area=Math.abs(ringArea(ring))
+    if(area<6)continue
+    // Ground under the building: its lowest corner.
+    let y0=1e9;for(const p of ring)y0=Math.min(y0,ground.height(p[0],p[1]))
+    const kind=b.c
+    const storeys=kind===3103?5+Math.floor(r()*4):kind===3102?2+Math.floor(r()*3):kind===3111||kind===3112?0:(area>140&&r()<.3?1:r()<.72?2:1)
+    const h=kind===3111||kind===3112?3.2:storeys*2.85+.4+r()*.4
+    const rect=bestRect(ring)
+    const fill=area/(4*rect.hw*rect.hd)
+    const pitched=kind===3101&&fill>.82&&rect.hw*rect.hd*4<420
+    // Walls: extrude the footprint (or the rectangle, for pitched roofs).
+    const shape=new T.Shape()
+    const pts=pitched?(()=>{const c=Math.cos(rect.a),s=Math.sin(rect.a);return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,bb])=>[rect.cx+a*rect.hw*c-bb*rect.hd*s,rect.cz+a*rect.hw*s+bb*rect.hd*c] as [number,number])})():ring.slice(0,-1)
+    // ExtrudeGeometry works in x/y; map (x, z) -> (x, -z) and turn it upright.
+    shape.moveTo(pts[0][0],-pts[0][1]);for(const p of pts.slice(1))shape.lineTo(p[0],-p[1])
+    const wg=new T.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false})
+    wg.rotateX(-Math.PI/2);wg.translate(0,y0-.3,0)
+    // Facade UVs: along each wall in metres / 7.2, up in metres / 5.6.
+    {
+      const p=wg.attributes.position,n=wg.attributes.normal,uv=wg.attributes.uv
+      for(let i=0;i<p.count;i++){
+        const nx=n.getX(i),nz=n.getZ(i)
+        const along=Math.abs(nx)>Math.abs(nz)?p.getZ(i)*Math.sign(nx):-p.getX(i)*Math.sign(nz)
+        uv.setXY(i,along/7.2,(p.getY(i)-y0+.3)/5.6)
+      }
+    }
+    // Old wooden town houses with timber fronts, or plain modern walls.
+    if(pitched&&r()<.45)timber.push(paint(wg,0xf0ece2,.08))
+    else walls.push(paint(wg,WALLS[Math.floor(r()*WALLS.length)],.12))
+    count++
+    if(pitched){
+      // Gable along the long side (sometimes hipped), 0.5 m eaves.
+      const long=rect.hw>=rect.hd
+      const L=(long?rect.hw:rect.hd)+.5,S=(long?rect.hd:rect.hw)+.5
+      const rise=S*(.42+r()*.2)
+      const hip=r()<.35?Math.min(S*.9,L*.6):0
+      const top=y0-.3+h
+      const v=[[-L,0,-S],[L,0,-S],[L,0,S],[-L,0,S],[-L+hip,rise,0],[L-hip,rise,0]]
+      const tri=[[0,4,1],[1,4,5],[2,5,4],[2,4,3],[0,3,4],[1,5,2]]
+      const pos:number[]=[],uv:number[]=[]
+      for(const t of tri)for(const k of t){pos.push(v[k][0],v[k][1],v[k][2]);uv.push(v[k][0]/1.6,(v[k][2]+v[k][1])/1.6)}
+      const rg=new T.BufferGeometry()
+      rg.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+      rg.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+      rg.computeVertexNormals()
+      rg.rotateY(-(rect.a+(long?0:Math.PI/2)))
+      rg.translate(rect.cx,top,rect.cz)
+      // A thin slab under the roof edge (fascia and eaves).
+      const eave=new T.BoxGeometry(2*L,.12,2*S);eave.rotateY(-(rect.a+(long?0:Math.PI/2)));eave.translate(rect.cx,top+.02,rect.cz)
+      eave.deleteAttribute('uv');eave.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(eave.attributes.position.count*2),2))
+      const rc=ROOFS[Math.floor(r()*ROOFS.length)]
+      roofs.push(paint(rg,rc,.15));roofs.push(paint(eave,0x5a524a,.1))
+    }else{
+      // Flat roof: a slab and a parapet look (the wall top), grey.
+      const fg=new T.ShapeGeometry(shape);fg.rotateX(-Math.PI/2);fg.translate(0,y0-.3+h+.01,0)
+      flat.push(paint(fg,kind===3111?0x6f7376:0x8a8a86,.2))
+    }
+  }
+  const group=new T.Group()
+  const wallM=new T.MeshStandardMaterial({vertexColors:true,map:facadeTexture(),roughness:.85})
+  const roofM=new T.MeshStandardMaterial({vertexColors:true,map:roofTexture(),roughness:.6,metalness:.15})
+  const flatM=new T.MeshStandardMaterial({vertexColors:true,roughness:.9})
+  const timberM=new T.MeshStandardMaterial({vertexColors:true,map:timberTexture(),roughness:.85})
+  for(const [list,m] of [[walls,wallM],[timber,timberM],[roofs,roofM],[flat,flatM]] as [T.BufferGeometry[],T.Material][]){
+    // Merge in chunks so frustum culling still helps.
+    for(let i=0;i<list.length;i+=400){
+      const g=mergeGeometries(list.slice(i,i+400).map(x=>{if(!x.index)return x;return x.toNonIndexed()}),false)
+      if(!g)continue
+      const mesh=new T.Mesh(g,m);mesh.castShadow=true;mesh.receiveShadow=true
+      group.add(mesh)
+    }
+  }
+  console.log('town:',count,'buildings')
+  return group
+}
+
+// Trees where the aerial photo is green and nothing is built: real groves.
+export function buildTrees(photo:ImageData,half:number,ground:Ground,skip:(x:number,z:number)=>boolean){
+  const r=rand(77)
+  const crown=new T.IcosahedronGeometry(1,1)
+  {
+    // Lumpy crowns.
+    const p=crown.attributes.position
+    for(let i=0;i<p.count;i++){const s=.82+.3*Math.sin(p.getX(i)*5.1+p.getY(i)*3.7)*Math.cos(p.getZ(i)*4.3);p.setXYZ(i,p.getX(i)*s,p.getY(i)*s*.85,p.getZ(i)*s)}
+    crown.computeVertexNormals()
+  }
+  const cone=new T.ConeGeometry(1,1,8);cone.translate(0,.5,0)
+  const trunk=new T.CylinderGeometry(.12,.18,1,6);trunk.translate(0,.5,0)
+  const M=6000
+  const crowns=new T.InstancedMesh(crown,new T.MeshStandardMaterial({color:0xffffff,roughness:.9}),M)
+  const cedars=new T.InstancedMesh(cone,new T.MeshStandardMaterial({color:0xffffff,roughness:.9}),M)
+  const trunks=new T.InstancedMesh(trunk,new T.MeshStandardMaterial({color:0x4a3a2c,roughness:.9}),M*2)
+  let nc=0,ns=0,nt=0
+  const m4=new T.Matrix4(),q=new T.Quaternion(),s=new T.Vector3(),p=new T.Vector3(),c=new T.Color()
+  const W=photo.width
+  for(let k=0;k<160000&&(nc<M||ns<M);k++){
+    const x=(r()*2-1)*half,z=(r()*2-1)*half
+    if(Math.hypot(x,z)>half||skip(x,z))continue
+    const i=Math.floor((x+half)/(2*half)*W),j=Math.floor((z+half)/(2*half)*W)
+    const o=(j*W+i)*4,R=photo.data[o],G=photo.data[o+1],B=photo.data[o+2]
+    // Green and darkish: foliage. (Paddies are brighter and smoother.)
+    if(!(G>R*1.0&&G>B*.98&&G<170&&R+G+B<400&&G-B>4))continue
+    const y=ground.height(x,z)
+    const tall=8+r()*9
+    const cedar=r()<.35
+    c.setRGB(R/255*1.1,G/255*1.1,B/255).convertSRGBToLinear()
+    if(cedar&&ns<M){
+      p.set(x,y+tall*.25,z);s.set(tall*.2,tall*.85,tall*.2);m4.compose(p,q,s);cedars.setMatrixAt(ns,m4)
+      cedars.setColorAt(ns,c.clone().multiplyScalar(.75));ns++
+    }else if(nc<M){
+      const w=2.2+r()*2.8
+      p.set(x+(r()-.5),y+tall*.55,z);s.set(w,w*.9,w);m4.compose(p,q,s);crowns.setMatrixAt(nc,m4);crowns.setColorAt(nc,c);nc++
+    }else continue
+    if(nt<M*2){p.set(x,y,z);s.set(1,tall*.5,1);m4.compose(p,q,s);trunks.setMatrixAt(nt++,m4)}
+  }
+  crowns.count=nc;cedars.count=ns;trunks.count=nt
+  const g=new T.Group()
+  for(const m of [crowns,cedars,trunks]){m.castShadow=true;m.receiveShadow=true;g.add(m)}
+  console.log('trees:',nc,'broadleaf',ns,'cedar')
+  void toTrack
+  return g
+}

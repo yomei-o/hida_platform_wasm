@@ -11,7 +11,7 @@ const here=dirname(fileURLToPath(import.meta.url))
 const src=resolve(here,'../assets/sky')
 const out=resolve(here,process.argv[2]??'../docs')
 mkdirSync(out,{recursive:true})
-const W=1024,H=512
+let W=1024,H=512
 
 function write(name,px){
   const o=new Uint8Array(12+W*H*4)
@@ -34,7 +34,8 @@ function upperMean(px){
   return s/n
 }
 let summerMean=1
-for(const [name,file] of [['summer','kloofendal_48d_partly_cloudy_puresky_4k.hdr'],['sunrise','qwantani_sunrise_puresky.hdr']]){
+for(const [name,file,size] of [['summer','kloofendal_48d_partly_cloudy_puresky_4k.hdr',1024],['sunrise','qwantani_sunrise_puresky.hdr',1024],['summer_2k','kloofendal_48d_partly_cloudy_puresky_4k.hdr',2048]]){
+  W=size;H=size/2
   const b=readFileSync(resolve(src,file))
   const loader=new HDRLoader(); loader.setDataType(T.FloatType)
   const t=loader.parse(b.buffer.slice(b.byteOffset,b.byteOffset+b.length))
@@ -50,10 +51,12 @@ for(const [name,file] of [['summer','kloofendal_48d_partly_cloudy_puresky_4k.hdr
   }
   const m=upperMean(px)
   if(name==='summer')summerMean=m
+  if(name==='summer_2k'){write(name,px);console.log(name,'->',W,H);continue}
   write(name,px)
   console.log(name,w,h,'->',W,H,'upper mean',m.toFixed(3))
 }
 {
+  W=1024;H=512
   const px=new Float32Array(W*H*3)
   const Lz=summerMean*1.05
   for(let y=0;y<H;y++){

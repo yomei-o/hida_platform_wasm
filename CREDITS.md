@@ -19,3 +19,9 @@ norio/tokyo-platform で使われていたものから選んで縮小してい�
 
 駅舎・跨線橋・待合室の形と色は、Wikimedia Commons の [Category:Hida-Furukawa Station](https://commons.wikimedia.org/wiki/Category:Hida-Furukawa_Station) などの写真
 （kahusi、Asturio Cantabrio ほかの各作者、CC BY / CC BY-SA）を見て作りました。
+
+## 地形・建物・航空写真・地図（three.js 版 `docs/three/`）
+
+- 標高（DEM5A・DEM10B）、建物と道路（ベクトルタイル）、航空写真（シームレス空中写真）:
+  出典 [国土地理院](https://maps.gsi.go.jp/development/ichiran.html)。`bake/data.mjs` が取得してローカル座標に変換し、`assets/data/` に置いています。
+- 線路・ホーム・跨線橋の位置: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors（ODbL）を参考に、国土地理院の線路データで合わせています。

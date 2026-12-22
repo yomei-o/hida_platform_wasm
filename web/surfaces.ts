@@ -10,7 +10,9 @@ export async function readTexture(name:string):Promise<T.Texture>{
   c.getContext('2d',{willReadFrequently:true})!.drawImage(img,0,0)
   const map=new T.Texture(c)
   map.name=name
-  map.colorSpace=T.SRGBColorSpace
+  map.colorSpace=name.endsWith('_nor')?T.NoColorSpace:T.SRGBColorSpace
+  map.anisotropy=8
   map.wrapS=map.wrapT=T.RepeatWrapping
+  map.needsUpdate=true   // a plain Texture over a canvas is not uploaded otherwise
   return map
 }

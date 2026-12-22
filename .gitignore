@@ -3,3 +3,4 @@ bake/.cache/
 .cache/
 build/native/
 .DS_Store
+wadai_*.jpg
