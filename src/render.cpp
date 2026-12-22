@@ -547,6 +547,14 @@ void drawBand(const View& V,Frame& f,int y0,int y1,DrawStats& st,long long* coun
       Vec3 v=e.sky.at(ray,e.sun,false);
       float m=std::max(v.x,std::max(v.y,v.z));
       if(m>4)v=v*(4/m);
+      // A polariser: blue sky 90 deg from the sun deepens, the clouds keep
+      // their white, so they stand out (viewer/main.ts does the same).
+      {
+        float ca=dot(ray,e.sun),pol=1-ca*ca;
+        float blue=std::clamp((v.z-v.x)/(v.z+1e-4f)*2.5f,0.f,1.f);
+        float eh=std::clamp(ray.y/.3f,0.f,1.f);eh=eh*eh*(3-2*eh);
+        v=v*(1-e.skyPolar*pol*blue*eh);
+      }
       grid[(size_t)(gy-gy0)*gw+gx]=v;
     }
     for(int y=y0;y<y1;y++){

@@ -22,13 +22,21 @@ const bin=async(u:string)=>{const r=await fetch(u);if(!r.ok)throw Error(u);retur
 
 // The sky: an RGBE panorama (bake/sky.mjs) as a float texture.
 // `sat` > 1 makes it bluer (for the backdrop only, as WASM's skySat).
-function skyTexture(b:ArrayBuffer,sat=1){
+// `polar`: a polariser (as WASM's skyPolar) for a sun at (sunU, sunEl).
+function skyTexture(b:ArrayBuffer,sat=1,polar=0,sunU=0,sunEl=0){
   const dv=new DataView(b),w=dv.getUint32(4,true),h=dv.getUint32(8,true),q=new Uint8Array(b,12)
   const f=new Float32Array(w*h*4)
   for(let i=0;i<w*h;i++){
     const e=q[i*4+3],s=e?Math.pow(2,e-136):0
     let r=(q[i*4]+.5)*s,g=(q[i*4+1]+.5)*s,bl=(q[i*4+2]+.5)*s
     const l=r*.2126+g*.7152+bl*.0722
+    if(polar>0){
+      const x=i%w,y=Math.floor(i/w),el=(.5-(y+.5)/h)*Math.PI,daz=((x+.5)/w-sunU)*2*Math.PI
+      const ca=Math.sin(el)*Math.sin(sunEl)+Math.cos(el)*Math.cos(sunEl)*Math.cos(daz)
+      const blue=Math.min(1,Math.max(0,(bl-r)/(bl+1e-4)*2.5))
+      let eh=Math.min(1,Math.max(0,Math.sin(el)/.3));eh=eh*eh*(3-2*eh)
+      const k=1-polar*(1-ca*ca)*blue*eh;r*=k;g*=k;bl*=k
+    }
     r=l+(r-l)*sat;g=l+(g-l)*sat;bl=l+(bl-l)*sat
     // The backdrop clips the panorama's sun (it stands higher than our light).
     if(sat!==1){const m=Math.max(r,g,bl);if(m>4){r*=4/m;g*=4/m;bl*=4/m}}
@@ -67,7 +75,7 @@ async function main(){
   const srcAz=(SUN_U-.5)*Math.PI*2
   const want=Math.atan2(.574,-.819)           // azimuth of the wanted sun direction (x,z)
   const rot=srcAz-want
-  scene.background=skyTexture(skyB,1.35);scene.environment=sky
+  scene.background=skyTexture(skyB,1.35,.5,SUN_U,SUN_EL);scene.environment=sky
   scene.backgroundRotation.set(0,rot,0);scene.environmentRotation.set(0,rot,0)
   scene.backgroundIntensity=1.4;scene.environmentIntensity=.75
   const sunDir=new T.Vector3(Math.cos(want)*Math.cos(SUN_EL),Math.sin(SUN_EL),Math.sin(want)*Math.cos(SUN_EL))

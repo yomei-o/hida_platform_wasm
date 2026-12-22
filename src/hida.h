@@ -121,6 +121,7 @@ struct Era {
   float groundAlbedo=.2f;
   float skyGain=1;          // scales the sky's light on surfaces (not the sky itself)
   float skyView=1,skySat=1; // the sky as seen: brightness and colour of the backdrop
+  float skyPolar=0;         // polariser: how much the blue 90 deg from the sun darkens
   // AgX tone curve and auto exposure (from kamakura_crossing_wasm). With
   // autoExposure the exposure meters the frame (centre-weighted, sky counted
   // less) to mid-grey, times 2^aeBias; `exposure` is then unused.
