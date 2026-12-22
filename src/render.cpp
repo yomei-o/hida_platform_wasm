@@ -34,6 +34,7 @@ float g_lodNear=getenv("TP_LOD")?(float)atof(getenv("TP_LOD")):14.f;
 bool g_flat=getenv("TP_FLAT")!=nullptr;
 bool g_noraster=getenv("TP_NORASTER")!=nullptr;
 bool g_noshadow=getenv("TP_NOSHADOW")!=nullptr;
+bool g_nospec=getenv("TP_NOSPEC")!=nullptr;
 float g_lut[256];
 struct LutInit{LutInit(){for(int i=0;i<256;i++){float c=i/255.f;g_lut[i]=c<=.04045f?c/12.92f:std::pow((c+.055f)/1.055f,2.4f);}}} g_lutInit;
 float g_lin[256];
@@ -75,7 +76,7 @@ inline Sample sampleTex(const Texture& t,float u,float v,float lod) {
 }
 
 // Varyings, all divided by w before interpolation.
-enum { A_U,A_V,A_AR,A_AG,A_AB,A_DR,A_DG,A_DB,A_EM,A_LX,A_LY,A_LZ,NA };
+enum { A_U,A_V,A_AR,A_AG,A_AB,A_DR,A_DG,A_DB,A_EM,A_LX,A_LY,A_LZ,A_WX,A_WY,A_WZ,NA };
 
 // Screen x,y, q=1/w and the source vertex (world position = vertex + offset).
 struct SV { float x,y,q; const Vtx* v; };
@@ -94,6 +95,13 @@ struct DrawCtx {
   float shadowPerDepth;  // half a pixel's footprint in shadow texels, per metre of depth
   float texelM;          // one shadow texel in metres
   uint8_t dynamic;       // moving object (the train): no history reuse
+  // Per-pixel reflections for smooth surfaces (glass, metal, paint): the sky
+  // seen in the mirror direction and the sun's highlight (GGX), as in
+  // kamakura_crossing_wasm. Rough surfaces keep their per-vertex light only.
+  bool spec=false;
+  float rough=1,alpha2=1;
+  Vec3 f0,cam;
+  const Era* era=nullptr;
   int y0,y1;            // band rows
   uint8_t* tileDirty;
   int tilesW;
@@ -135,6 +143,7 @@ inline void vertexAttrs(const DrawCtx& c,const Vtx& v,float q,float* a) {
   a[A_LX]=(m[0]*x+m[1]*y+m[2]*z+m[3])*q;
   a[A_LY]=(m[4]*x+m[5]*y+m[6]*z+m[7])*q;
   a[A_LZ]=(m[8]*x+m[9]*y+m[10]*z+m[11])*q;
+  a[A_WX]=(v.x+c.off.x)*q;a[A_WY]=(v.y+c.off.y)*q;a[A_WZ]=(v.z+c.off.z)*q;
 }
 
 void rasterTri(DrawCtx& c,const SV& v0,const SV& v1,const SV& v2) {
@@ -164,6 +173,7 @@ void rasterTri(DrawCtx& c,const SV& v0,const SV& v1,const SV& v2) {
   const Texture* etex=c.etex;
   float tw=tex?(float)tex->w:0,th=tex?(float)tex->h:0;
   bool hasEm=c.emissive.x>0||c.emissive.y>0||c.emissive.z>0;
+  const Vec3 triN=c.spec?octDecode(v0.v->nrm):Vec3();
   float fd2=c.fogDensity*c.fogDensity;
   float* depth=f.depth.data();
   long long tested=0,shaded=0;
@@ -222,6 +232,40 @@ void rasterTri(DrawCtx& c,const SV& v0,const SV& v1,const SV& v2) {
         cr=r*(a[A_AR]+a[A_DR]*sh)*w;
         cg=g*(a[A_AG]+a[A_DG]*sh)*w;
         cb=b*(a[A_AB]+a[A_DB]*sh)*w;
+        if(c.spec){
+          Vec3 N=triN;
+          Vec3 P{a[A_WX]*w,a[A_WY]*w,a[A_WZ]*w};
+          Vec3 Vv=normalize(c.cam-P);
+          float NdV=dot(N,Vv);
+          if(NdV<0){N=N*-1;NdV=-NdV;}
+          // Only near-mirror surfaces: the vertex light already carries a rough sheen.
+          float rw=std::clamp((.35f-c.rough)*4.f,0.f,1.f)*.8f;
+          if(rw>0){
+            Vec3 R=N*(2*NdV)-Vv;
+            Vec3 env=c.era->sky.at(normalize(R),c.era->sun);
+            float m=std::max(env.x,std::max(env.y,env.z));
+            if(m>3)env=env*(3/m);
+            if(R.y<0)env=env*std::max(.25f,1+R.y*3);   // below the horizon: the ground, darker
+            float fw=std::pow(1-NdV,5.f)*(1-c.rough)*(1-c.rough);
+            cr+=env.x*rw*(c.f0.x+(1-c.f0.x)*fw);cg+=env.y*rw*(c.f0.y+(1-c.f0.y)*fw);cb+=env.z*rw*(c.f0.z+(1-c.f0.z)*fw);
+          }
+          if(sh>0){
+            const Vec3 L=c.era->sun;
+            float NdL=dot(N,L);
+            if(NdL>0){
+              Vec3 Hh=normalize(Vv+L);
+              float NdH=std::max(0.f,dot(N,Hh)),VdH=std::max(0.f,dot(Vv,Hh));
+              float a2=c.alpha2,dd=NdH*NdH*(a2-1)+1;
+              float D=a2/(3.14159265f*dd*dd);
+              float vis=.5f/(NdL*std::sqrt(NdV*NdV*(1-a2)+a2)+NdV*std::sqrt(NdL*NdL*(1-a2)+a2)+1e-5f);
+              float fw=std::pow(1-VdH,5.f);
+              // Painted metal and sheet roofs (rough ~0.5) get only a soft share of the glare.
+              float k=D*vis*NdL*sh*std::clamp((.75f-c.rough)*2.5f,0.f,1.f);
+              const Vec3& S=c.era->sunPower;
+              cr+=S.x*k*(c.f0.x+(1-c.f0.x)*fw);cg+=S.y*k*(c.f0.y+(1-c.f0.y)*fw);cb+=S.z*k*(c.f0.z+(1-c.f0.z)*fw);
+            }
+          }
+        }
         if(hasEm){
           float em=a[A_EM]*w;
           cr+=c.emissive.x*er*em;cg+=c.emissive.y*eg*em;cb+=c.emissive.z*eb*em;
@@ -354,6 +398,13 @@ void drawBand(const View& V,Frame& f,int y0,int y1,DrawStats& st,long long* coun
     c.depthWrite=!(m.flags&M_NODEPTHWRITE);
     c.basic=(m.flags&M_BASIC)!=0;
     c.useShadow=!e.shadow.depth.empty();
+    c.spec=!c.basic&&!g_nospec&&(m.rough<.62f||m.metal>.3f);
+    if(c.spec){
+      c.rough=std::max(.06f,m.rough);
+      float al=c.rough*c.rough;c.alpha2=std::max(.0025f,al*al);
+      c.f0=Vec3(.04f,.04f,.04f)+(m.color-Vec3(.04f,.04f,.04f))*m.metal;
+      c.cam=cam.pos;c.era=&e;
+    }
     c.opacity=m.opacity;
     {
       // m[0..2] scales metres to shadow texels; one pixel spans 2/(fy*H) m per metre of depth.
