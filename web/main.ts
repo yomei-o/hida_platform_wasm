@@ -23,11 +23,16 @@ function toggleFull(){
   else (el.requestFullscreen||el.webkitRequestFullscreen).call(el)
 }
 const params=new URLSearchParams(location.search)
-const ERAS=['day']
-const LABELS:Record<string,string>={day:'初夏の昼'}
+// ?season=winter (overcast after snowfall) or winter-clear (blue sky over fresh snow); the
+// default is summer. Y or the button steps through them (the page reloads with the new world).
+const SEASONS=['summer','winter','winter-clear']
+const SEASON=SEASONS.includes(params.get('season')??'')?params.get('season')!:'summer'
+const ERA=SEASON==='winter'?'snow':SEASON==='winter-clear'?'snowclear':'day'
+const ERAS=[ERA]
+const LABELS:Record<string,string>={day:'初夏の昼',snow:'冬・雪曇り',snowclear:'冬・雪晴れ'}
 // Which panorama each era uses, and where its sun sits in it (tools/shot.cpp).
-const SKIES:Record<string,[string,number]>={day:['data/sky_summer_2k.bin',.595],dusk:['sky_sunrise.bin',.60034],snow:['sky_overcast.bin',.5]}
-const startEra=ERAS.includes(params.get('t')??'')?params.get('t')!:'day'
+const SKIES:Record<string,[string,number]>={day:['data/sky_summer_2k.bin',.595],dusk:['sky_sunrise.bin',.60034],snow:['sky_overcast.bin',.5],snowclear:['data/sky_summer_2k.bin',.595]}
+const startEra=ERA
 const status=$('status'),bar=$('bar') as HTMLElement
 let eraNames:string[]=[]
 
@@ -88,12 +93,13 @@ async function boot(){
   progress(5,'駅を組み立て中')
   await yieldPage()
   const steps=['data','ground','town','station']
+  const winter=SEASON!=='summer'
   const {world,train,walkways,obstacles}=await loadWorld(browserIO,async what=>{
     const i=steps.indexOf(what)
-    progress(5+(i+1)*9,'駅と町を組み立て中: '+what)
+    progress(5+(i+1)*9,(winter?'雪の駅と町を組み立て中: ':'駅と町を組み立て中: ')+what)
     await yieldPage()
-  })
-  const eras:Record<string,any>={day:world,train}
+  },{season:winter?'winter':'summer'})
+  const eras:Record<string,any>={[ERA]:world,train}
   progress(42,'WASM に渡しています')
   await yieldPage()
   const sky:Record<string,Uint8Array>={}
@@ -109,7 +115,7 @@ async function boot(){
   })
   // The baked clouds of the day sky (optional): light in the top half of the WebP, opacity
   // in the bottom half (bake/clouds-webp.mjs), unpacked to RGBA for tp_clouds.
-  try{
+  if(ERA==='day'||ERA==='snowclear')try{
     const [meta,img,clear]=await Promise.all([fetch('data/clouds_day.json').then(r=>r.json()),
       fetch('data/clouds_day.webp').then(r=>r.blob()).then(b=>createImageBitmap(b)),fetchBytes('data/clouds_clear.bin')])
     const w=meta.w,h=meta.h,cv=document.createElement('canvas');cv.width=w;cv.height=2*h
@@ -118,12 +124,12 @@ async function boot(){
     for(let i=0;i<w*h;i++){const o=i*4;rgba[o]=px[o];rgba[o+1]=px[o+1];rgba[o+2]=px[o+2];rgba[o+3]=px[(w*h+i)*4]}
     const p=M._malloc(rgba.length),q=M._malloc(clear.length)
     heapU8().set(rgba,p);heapU8().set(clear,q)
-    M.ccall('tp_clouds','number',['string','number','number','number','number','number','number','number','number'],['day',p,w,h,meta.e0,meta.e1,meta.scale,q,clear.length])
+    M.ccall('tp_clouds','number',['string','number','number','number','number','number','number','number','number'],[ERA,p,w,h,meta.e0,meta.e1,meta.scale,q,clear.length])
     M._free(p);M._free(q)
   }catch(e){console.warn('no clouds',e)}
   // Baked indirect light for the station area (optional).
   try{
-    const gi=await fetchBytes('data/gi.bin')
+    const gi=await fetchBytes(ERA==='day'?'data/gi.bin':'data/gi_winter.bin')
     const p=M._malloc(gi.length);heapU8().set(gi,p);M._tp_gi(p,gi.length);M._free(p)
   }catch(e){console.warn('no gi.bin',e)}
   progress(85,'光と影を計算中（事前計算した間接光と、空の見え具合）')
@@ -135,6 +141,12 @@ async function boot(){
 
 const KEYS:Record<string,number>={KeyW:0,KeyA:1,KeyS:2,KeyD:3,ShiftLeft:4,ShiftRight:4,KeyC:5,
   ArrowLeft:6,ArrowRight:7,ArrowUp:8,ArrowDown:9,KeyQ:10,KeyE:11}
+
+function nextSeason(){
+  const p=new URLSearchParams(location.search),n=SEASONS[(SEASONS.indexOf(SEASON)+1)%SEASONS.length]
+  if(n==='summer')p.delete('season');else p.set('season',n)
+  location.search=p.toString()
+}
 
 function run(M:any){
   const view=$('view') as HTMLCanvasElement
@@ -171,6 +183,8 @@ function run(M:any){
   }
   setQuality(quality)
   $('quality').addEventListener('click',e=>{e.stopPropagation();setQuality(!quality)})
+  $('season').textContent=SEASON==='summer'?'冬にする (Y)':SEASON==='winter'?'雪晴れにする (Y)':'夏にする (Y)'
+  $('season').addEventListener('click',e=>{e.stopPropagation();nextSeason()})
   // Only movement keys count as moving (Shift alone, e.g. for Cmd+Shift+4
   // screenshots, must not drop the resolution).
   const MOVE=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyQ','KeyE'])
@@ -201,6 +215,7 @@ function run(M:any){
     else if(e.code==='KeyF')toggleFull()
     else if(e.code==='KeyP'){showInfo=!showInfo;info.hidden=!showInfo}
     else if(e.code==='KeyG')setQuality(!quality)
+    else if(e.code==='KeyY')nextSeason()
     else if(e.code==='Escape')document.body.classList.add('help')
   })
   window.addEventListener('keyup',e=>{if(e.code in KEYS)M._tp_key(KEYS[e.code],0)})

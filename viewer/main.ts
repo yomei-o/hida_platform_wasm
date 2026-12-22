@@ -12,7 +12,7 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js'
 import { loadWorld, PHOTO_VIEW } from '../world/build'
 import { browserIO } from '../web/io'
 import { base } from '../web/surfaces'
-import { parseGI, applyGI } from '../world/gi'
+import { parseGI, applyGI, snowOn } from '../world/gi'
 import { toWorld, P1 } from '../world/frame'
 
 const params=new URLSearchParams(location.search)
@@ -108,7 +108,11 @@ async function main(){
   renderer.setPixelRatio(Math.min(devicePixelRatio,2))
   renderer.setSize(innerWidth,innerHeight)
   renderer.toneMapping=T.ACESFilmicToneMapping
-  renderer.toneMappingExposure=Number(params.get('exposure')??1.9)
+  // ?season=winter (overcast after snowfall) / winter-clear (blue sky over snow), as the WASM page.
+  const SEASONS=['summer','winter','winter-clear']
+  const SEASON=SEASONS.includes(params.get('season')??'')?params.get('season')!:'summer'
+  const winter=SEASON!=='summer',overcast=SEASON==='winter'
+  renderer.toneMappingExposure=Number(params.get('exposure')??(overcast?1.6:winter?1.5:1.9))
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFSoftShadowMap
   document.body.prepend(renderer.domElement)
@@ -116,7 +120,8 @@ async function main(){
   say('地形と建物のデータを読み込み中')
   base.path='../'   // data/ and textures/ are shared with the WASM page
   const skyB=await bin('../data/sky_summer_2k.bin')
-  const {world,train,ground}=await loadWorld(browserIO,s=>say('組み立て中: '+s),{normals:true})
+  const {world,train,ground}=await loadWorld(browserIO,s=>say('組み立て中: '+s),{normals:true,season:winter?'winter':'summer'})
+  snowOn.value=winter?1:0
   const scene=new T.Scene()
   const sky=skyTexture(skyB)
   sky.wrapS=T.RepeatWrapping
@@ -126,26 +131,29 @@ async function main(){
   const srcAz=(SUN_U-.5)*Math.PI*2
   const want=Math.atan2(.524,-.748)           // azimuth of the wanted sun direction (x,z)
   const rot=srcAz-want
-  scene.environment=sky
+  // overcast: the CIE overcast sky (bake/sky.mjs) as backdrop and light, a faint sun
+  const ovc=overcast?skyTexture(await bin('../sky_overcast.bin')):null
+  scene.environment=ovc??sky
   scene.environmentRotation.set(0,rot,0)
-  scene.environmentIntensity=.72
+  scene.environmentIntensity=overcast?1.0:.72
   const sunDir=new T.Vector3(Math.cos(want)*Math.cos(SUN_EL),Math.sin(SUN_EL),Math.sin(want)*Math.cos(SUN_EL))
   // The backdrop: the baked clouds (tools/clouds.cpp) over their clear sky, the panorama
   // (which carries the same clouds, softer) above the layer. As src/render.cpp.
-  const skyDome=await cloudSky(sky,sunDir)
+  const skyDome=overcast?new T.Group():await cloudSky(sky,sunDir)
+  if(ovc){scene.background=ovc;scene.backgroundIntensity=1.7;scene.backgroundRotation.set(0,rot,0)}
   scene.add(skyDome)
-  const sun=new T.DirectionalLight(0xffdab4,3.5)
+  const sun=new T.DirectionalLight(overcast?0xe8eef5:winter?0xffe6cc:0xffdab4,overcast?.45:3.5)
   sun.castShadow=params.get('shadow')!=='0'
   sun.shadow.mapSize.set(4096,4096)
   const S=140
   Object.assign(sun.shadow.camera,{left:-S,right:S,top:S,bottom:-S,near:1,far:900})
   sun.shadow.bias=-.0005;sun.shadow.normalBias=.08
   scene.add(sun,sun.target)
-  scene.fog=new T.FogExp2(0xa6b4c8,.00019)   // aerial perspective on the ridges
+  scene.fog=overcast?new T.FogExp2(0xb4bac4,.00045):new T.FogExp2(0xa6b4c8,.00019)   // aerial perspective (snow haze in winter)
 
   scene.add(world,train)
   if(params.get('gi')!=='0'){
-    const gi=parseGI(await bin('../data/gi.bin'))
+    const gi=parseGI(await bin(winter?'../data/gi_winter.bin':'../data/gi.bin'))
     console.log('gi materials',applyGI(scene,gi,Number(params.get('gis')??1.8)))
   }
   world.traverse(o=>{if(o instanceof T.Mesh){o.receiveShadow=true;o.castShadow=o.castShadow||!(o.material as any).map?.name?.startsWith('photo')}})
@@ -193,7 +201,11 @@ async function main(){
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
     renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight)
   })
-  for(const b of document.querySelectorAll<HTMLButtonElement>('#ui button'))b.onclick=()=>setView(b.dataset.view!)
+  for(const b of document.querySelectorAll<HTMLButtonElement>('#ui button[data-view]'))b.onclick=()=>setView(b.dataset.view!)
+  const nextSeason=()=>{const p=new URLSearchParams(location.search),n=SEASONS[(SEASONS.indexOf(SEASON)+1)%SEASONS.length];if(n==='summer')p.delete('season');else p.set('season',n);location.search=p.toString()}
+  const sb=document.getElementById('season')
+  if(sb){sb.textContent=SEASON==='summer'?'冬にする (Y)':SEASON==='winter'?'雪晴れにする (Y)':'夏にする (Y)';sb.onclick=nextSeason}
+  addEventListener('keydown',e=>{if(e.code==='KeyY')nextSeason()})
   const keys=new Set<string>()
   addEventListener('keydown',e=>keys.add(e.code));addEventListener('keyup',e=>keys.delete(e.code))
   renderer.domElement.addEventListener('click',()=>renderer.domElement.requestPointerLock?.())
