@@ -519,6 +519,8 @@ void drawBand(const View& V,Frame& f,int y0,int y1,DrawStats& st,long long* coun
         const Vec3& a=grid[(size_t)gy*gw+gx];const Vec3& b=grid[(size_t)gy*gw+gx+1];
         const Vec3& c2=grid[(size_t)(gy+1)*gw+gx];const Vec3& d=grid[(size_t)(gy+1)*gw+gx+1];
         Vec3 v=(a*(1-tx)+b*tx)*(1-ty)+(c2*(1-tx)+d*tx)*ty;
+        float l=v.x*.2126f+v.y*.7152f+v.z*.0722f;
+        v=(Vec3(l,l,l)+(v-Vec3(l,l,l))*e.skySat)*e.skyView;
         float* o=&f.color[i*3];
         o[0]=v.x;o[1]=v.y;o[2]=v.z;
       }

@@ -34,7 +34,7 @@ function track(g:T.Group,v:number,u0:number,u1:number){
 
 function platform(g:T.Group,v0:number,v1:number,u0:number,u1:number,edges:number[]){
   // Platform tops are dark asphalt in the photos, with concrete edges.
-  const top=walkedAsphalt('#8a857e'),side=concrete('#8e8a83')
+  const top=walkedAsphalt('#b8ad9c'),side=concrete('#8e8a83')
   span(g,side,v0,0,u0,v1,PLAT-.1,u1,2)
   const lip=.1
   const a=edges.includes(v0)?v0-lip:v0,b=edges.includes(v1)?v1+lip:v1

@@ -21,12 +21,16 @@ const say=(s:string)=>{status.textContent=s}
 const bin=async(u:string)=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r.arrayBuffer()}
 
 // The sky: an RGBE panorama (bake/sky.mjs) as a float texture.
-function skyTexture(b:ArrayBuffer){
+// `sat` > 1 makes it bluer (for the backdrop only, as WASM's skySat).
+function skyTexture(b:ArrayBuffer,sat=1){
   const dv=new DataView(b),w=dv.getUint32(4,true),h=dv.getUint32(8,true),q=new Uint8Array(b,12)
   const f=new Float32Array(w*h*4)
   for(let i=0;i<w*h;i++){
     const e=q[i*4+3],s=e?Math.pow(2,e-136):0
-    f[i*4]=(q[i*4]+.5)*s;f[i*4+1]=(q[i*4+1]+.5)*s;f[i*4+2]=(q[i*4+2]+.5)*s;f[i*4+3]=1
+    let r=(q[i*4]+.5)*s,g=(q[i*4+1]+.5)*s,bl=(q[i*4+2]+.5)*s
+    const l=r*.2126+g*.7152+bl*.0722
+    r=l+(r-l)*sat;g=l+(g-l)*sat;bl=l+(bl-l)*sat
+    f[i*4]=Math.max(0,r);f[i*4+1]=Math.max(0,g);f[i*4+2]=Math.max(0,bl);f[i*4+3]=1
   }
   // Row 0 is the top: flip so three's equirect sees the sky up.
   const g=new Float32Array(w*h*4)
@@ -60,9 +64,9 @@ async function main(){
   const srcAz=(SUN_U-.5)*Math.PI*2
   const want=Math.atan2(.94,-.34)           // azimuth of the wanted sun direction (x,z)
   const rot=srcAz-want
-  scene.background=sky;scene.environment=sky
+  scene.background=skyTexture(skyB,1.35);scene.environment=sky
   scene.backgroundRotation.set(0,rot,0);scene.environmentRotation.set(0,rot,0)
-  scene.backgroundIntensity=1;scene.environmentIntensity=.75
+  scene.backgroundIntensity=1.4;scene.environmentIntensity=.75
   const sunDir=new T.Vector3(Math.cos(want)*Math.cos(SUN_EL),Math.sin(SUN_EL),Math.sin(want)*Math.cos(SUN_EL))
   const sun=new T.DirectionalLight(0xfff1df,3.2)
   sun.castShadow=params.get('shadow')!=='0'

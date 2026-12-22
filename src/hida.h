@@ -116,6 +116,7 @@ struct Era {
   float fogDensity=.0006f,exposure=1.08f,grade=0;
   float groundAlbedo=.2f;
   float skyGain=1;          // scales the sky's light on surfaces (not the sky itself)
+  float skyView=1,skySat=1; // the sky as seen: brightness and colour of the backdrop
   // The look: sunlit haze toward the sun, bloom, and a colour grade.
   Vec3 glow{0,0,0};         // in-scattered sunlight at full haze, looking at the sun
   float hazeDist=900;       // metres for the haze to reach 63 %

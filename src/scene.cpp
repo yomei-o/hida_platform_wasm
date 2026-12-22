@@ -297,8 +297,11 @@ static void setupEra(Era& e) {
     e.sun=normalize({-.2275f,.7431f,.629f});e.sunPower={9.6f,9.2f,8.4f};
     // Matched to the WebGL viewer (ACES, sky light from the same panorama).
     e.fog={.7f,.77f,.85f};e.fogDensity=.00028f;e.exposure=.95f;e.grade=0;e.skyGain=1.45f;
+    // The backdrop as bright as the light it gives (skyGain), and bluer: in
+    // the photo the sky is a clear pale blue, brighter than the white walls.
+    e.skyView=1.45f;e.skySat=1.35f;
     e.groundAlbedo=.24f;e.indoor={.3f,.29f,.26f};e.lampsOn=false;
-    e.glow={.22f,.2f,.17f};e.hazeDist=2200;e.bloom=.08f;e.sat=.96f;e.contrast=1.0f;
+    e.glow={.22f,.2f,.17f};e.hazeDist=2200;e.bloom=.08f;e.sat=1.0f;e.contrast=1.03f;
     e.shadowTint={.97f,.99f,1.03f};e.lightTint={1.02f,1.0f,.98f};
   }
 }
