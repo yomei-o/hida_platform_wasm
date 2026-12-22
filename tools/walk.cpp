@@ -27,6 +27,14 @@ int main(int argc,char** argv){
   tp_threads(4);
   tp_finish("day");
   printf("spawn x %.2f y %.2f z %.2f\n",app->walk.px,app->walk.feet,app->walk.pz);
+  if(getenv("WALKDBG")){
+    // List the walkways under a local (x=across, z=along) point.
+    float lx=0,lz=0;sscanf(getenv("WALKDBG"),"%f,%f",&lx,&lz);
+    for(size_t i=0;i<app->scene.walkways.size();i++){const Walkway& k=app->scene.walkways[i];
+      if(lx<std::min(k.x0,k.x1)||lx>std::max(k.x0,k.x1)||lz<std::min(k.z0,k.z1)||lz>std::max(k.z0,k.z1))continue;
+      printf("  #%zu x %.2f..%.2f z %.2f..%.2f y %.2f..%.2f axis %d h=%.2f\n",i,k.x0,k.x1,k.z0,k.z1,k.y0,k.y1,k.axis,k.heightAt(lx,lz));}
+    return 0;
+  }
   int W=argc>5?atoi(argv[4]):160,H=argc>5?atoi(argv[5]):90;
   if(argc>3&&argv[3][0]=='@'){
     // Route mode: "@x,z x,z ..." — aim at each point and walk; report stalls.

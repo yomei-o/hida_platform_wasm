@@ -18,7 +18,7 @@
   #bar2{margin-top:10px;display:flex;gap:12px;align-items:center;font-size:12px;opacity:.7}
   #engine{margin-top:6px;font:12px ui-monospace,monospace;opacity:.8;text-align:center;padding:0 12px}
   #engine b{color:#9fd38a;font-weight:600}
-  #full{background:rgba(255,255,255,.06);color:inherit;border:1px solid rgba(255,255,255,.3);border-radius:14px;
+  #full,#quality{background:rgba(255,255,255,.06);color:inherit;border:1px solid rgba(255,255,255,.3);border-radius:14px;
     padding:2px 12px;font:inherit;cursor:pointer}
   #loading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
     gap:14px;background:#0d0f12;transition:opacity .6s}
@@ -61,8 +61,8 @@
   <h2>操作</h2>
   <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 歩く　<kbd>Shift</kbd> 速く　<kbd>C</kbd> しゃがむ</p>
   <p>マウス（クリックで固定）または <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> で見回す</p>
-  <p><kbd>Q</kbd><kbd>E</kbd> 下・上　<kbd>R</kbd> 最初の位置へ　<kbd>P</kbd> 計測表示　<kbd>H</kbd> この表示　<kbd>F</kbd> 全画面</p>
-  <p>北西の跨線橋の上から、線路の先の駅を見下ろす構図で始まります（いまは自由に飛べるカメラ）</p>
+  <p><kbd>R</kbd> 最初の位置へ　<kbd>G</kbd> 画質優先／速度優先　<kbd>P</kbd> 計測表示　<kbd>H</kbd> この表示　<kbd>F</kbd> 全画面</p>
+  <p>北西の跨線橋の上から始まります。スロープで地上へ降り、駅舎の玄関から改札、1番線、構内の跨線橋を渡って島式ホームまで歩けます</p>
   <p>スマホ: ドラッグで見回す、2本目の指を置くと前へ歩く</p>
   <p class="note">クリックで開始</p>
 </div>
@@ -72,7 +72,7 @@
   <a href="three/">three.js 版</a> ·
   <a href="https://github.com/yomei-o/hida_platform_wasm">ソース</a></div>
 </div>
-<div id="bar2"><button id="full">全画面 (F)</button><span>枠の中は軽く、全画面は画素が増えるぶん重くなります</span></div>
+<div id="bar2"><button id="full">全画面 (F)</button><button id="quality">速度優先にする (G)</button><span>画質優先は止まっているとき画面の画素どおりに描き、歩く間は軽い解像度にします</span></div>
 <div id="engine">描画方式を確認中</div>
 <script>
 // Threads need cross-origin isolation. GitHub Pages cannot send the headers,

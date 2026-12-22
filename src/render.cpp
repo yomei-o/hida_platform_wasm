@@ -24,6 +24,8 @@ void Frame::resize(int W,int H) {
   history.clear();prev.valid=false;
   depth.assign((size_t)w*h,0);
   rgba.assign((size_t)w*h,0);
+  amb.assign((size_t)w*h*3,0);nrm.assign((size_t)w*h,0);
+  ao.assign((size_t)w*h,1);aoTmp.assign((size_t)w*h,1);
 }
 
 namespace {
@@ -238,6 +240,12 @@ void rasterTri(DrawCtx& c,const SV& v0,const SV& v1,const SV& v2) {
         o[0]=cr;o[1]=cg;o[2]=cb;
         depth[i]=q;dirtyRow[x/TILE]=1;
         f.dyn[i]=c.dynamic;
+        // For the AO pass: this pixel's indirect light (through the fog) and normal.
+        if(!c.basic){
+          float k=(1-fogF)*w;
+          float* am=&f.amb[i*3];am[0]=r*a[A_AR]*k;am[1]=g*a[A_AG]*k;am[2]=b*a[A_AB]*k;
+          f.nrm[i]=v0.v->nrm?v0.v->nrm:1;
+        }else f.nrm[i]=0;
       }
     }
   }
@@ -276,6 +284,7 @@ void drawBand(const View& V,Frame& f,int y0,int y1,DrawStats& st,long long* coun
   const int W=V.W,H=V.H;
   const Camera& cam=V.cam;
   for(int y=y0;y<y1;y++)std::fill(f.depth.begin()+(size_t)y*W,f.depth.begin()+(size_t)(y+1)*W,0.f);
+  std::fill(f.nrm.begin()+(size_t)y0*W,f.nrm.begin()+(size_t)y1*W,(uint16_t)0);
   std::fill(f.dyn.begin()+(size_t)y0*W,f.dyn.begin()+(size_t)y1*W,(uint8_t)0);
   // Coarse depth: the farthest (smallest q) value in each tile, recomputed when dirty.
   int tilesW=(W+TILE-1)/TILE,tilesH=(H+TILE-1)/TILE;
@@ -536,6 +545,129 @@ void setThreads(int n){ g_pool.setThreads(std::max(1,n)); }
 int threadCount(){ return g_pool.threads(); }
 void parallelFor(int n,const std::function<void(int)>& f){ g_pool.run(n,f); }
 
+// From kamakura_crossing_wasm (same author's engine).
+static inline float fract(float x){return x-std::floor(x);}
+static inline float length(Vec3 v){return std::sqrt(dot(v,v));}
+// ---- ambient occlusion: GTAO (Jimenez et al. 2016) on the depth buffer, two slices per pixel
+// with a per-pixel, per-frame rotation (TAA averages it), a depth-aware blur, then the occluded
+// share of each pixel's indirect light is taken away. Only the indirect term is touched: the sun
+// already has its shadow map. See also norio/three-gtvbao (MIT) for the same idea on the GPU.
+static inline float fastAcos(float x){
+  float a=std::fabs(x);
+  float r=((-.0187293f*a+.0742610f)*a-.2121144f)*a+1.5707288f;
+  r*=std::sqrt(std::max(0.f,1-a));
+  return x<0?3.14159265f-r:r;
+}
+static void ambientOcclusion(const Frame::View& V,Frame& f) {
+  const int W=f.w,H=f.h;
+  if(f.aoStrength<=0)return;
+  // Half resolution: one pixel of each 2x2 block, a different one every frame.
+  const int hw=(W+1)/2,hh=(H+1)/2;
+  const int ox=f.frameNo&1,oy=(f.frameNo>>1)&1;
+  const float R=f.aoRadius,R2=R*R,invR2=1/R2;
+  const float pxPerM=V.fx*W*.5f;     // pixels per metre at depth 1
+  const float PI=3.14159265f;
+  const int STEPS=6,SL=2;
+  const float fr=(f.frameNo%64)*.618034f;
+  const float kx=2/(W*V.fx),ky=2/(H*V.fy);
+  const float bx=(.5f-V.jx)*kx-1/V.fx,by=1/V.fy-(.5f-V.jy)*ky;
+  f.aoTmp.resize((size_t)hw*hh*2);   // [ao, depth of the pixel it was taken at]
+  int nb=std::min(hh,g_pool.threads()*4);
+  g_pool.run(nb,[&](int b){
+    for(int hy=hh*b/nb;hy<hh*(b+1)/nb;hy++)for(int hx=0;hx<hw;hx++){
+      float* out=&f.aoTmp[((size_t)hy*hw+hx)*2];
+      int x=std::min(W-1,hx*2+ox),y=std::min(H-1,hy*2+oy);
+      size_t i=(size_t)y*W+x;
+      float q=f.depth[i];
+      uint16_t ne=f.nrm[i];
+      out[1]=ne?q:0;
+      if(q<=0||!ne){out[0]=1;continue;}
+      float rPx=R*pxPerM*q;
+      if(rPx<2){out[0]=1;continue;}
+      rPx=std::min(rPx,90.f);
+      float w=1/q;
+      Vec3 P{(x*kx+bx)*w,(by-y*ky)*w,-w};
+      float il=1/length(P);
+      Vec3 Vd=P*-il;
+      Vec3 Nw=octDecode(ne);
+      Vec3 N{dot(Nw,V.right),dot(Nw,V.up),dot(Nw,V.back)};
+      float ign=fract(52.9829189f*fract(.06711056f*x+.00583715f*y));
+      float rot=fract(ign+fr),jit=fract(ign*7.13f+fr*1.71f);
+      float vis=0;
+      for(int sl=0;sl<SL;sl++){
+        float ang=(sl+rot)*PI/SL;
+        float dx=std::cos(ang),dy=std::sin(ang);
+        Vec3 dir{dx,-dy,0};
+        Vec3 ortho=dir-Vd*dot(dir,Vd);
+        Vec3 axis=normalize(cross(dir,Vd));
+        Vec3 pn=N-axis*dot(N,axis);
+        float pl=length(pn);
+        if(pl<1e-4f){vis+=1;continue;}
+        float cosN=std::clamp(dot(pn,Vd)/pl,-1.f,1.f);
+        float n=(dot(pn,ortho)<0?-1.f:1.f)*fastAcos(cosN);
+        float hc[2];
+        for(int side=0;side<2;side++){
+          float sgn=side?1.f:-1.f;
+          float best=-1;
+          for(int k=0;k<STEPS;k++){
+            float t=(k+jit)/STEPS;t=t*t*rPx+1.5f;
+            int sx=(int)(x+.5f+dx*t*sgn),sy=(int)(y+.5f+dy*t*sgn);
+            if(sx<0||sy<0||sx>=W||sy>=H)break;
+            float qs=f.depth[(size_t)sy*W+sx];
+            if(qs<=0)continue;
+            float ws=1/qs;
+            Vec3 d{(sx*kx+bx)*ws-P.x,(by-sy*ky)*ws-P.y,-ws-P.z};
+            float l2=dot(d,d);
+            if(l2<1e-8f||l2>=R2)continue;
+            float c=dot(d,Vd)/std::sqrt(l2);
+            float fall=1-l2*invR2;
+            best=std::max(best,-1+(c+1)*fall);
+          }
+          hc[side]=best;
+        }
+        float h0=-fastAcos(hc[0]),h1=fastAcos(hc[1]);
+        h0=n+std::max(h0-n,-PI*.5f);h1=n+std::min(h1-n,PI*.5f);
+        float sn=std::sin(n);
+        float a=.25f*(-std::cos(2*h0-n)+cosN+2*h0*sn)+.25f*(-std::cos(2*h1-n)+cosN+2*h1*sn);
+        vis+=pl*a;
+      }
+      out[0]=std::clamp(vis/SL,0.f,1.f);
+    }
+  });
+  // Depth-aware upsample and blur (the 4x4 half-res neighbourhood), then take the occluded
+  // share of the indirect light away.
+  const float st=f.aoStrength;
+  int nf=std::min(H,g_pool.threads()*4);
+  g_pool.run(nf,[&](int b){
+    for(int y=H*b/nf;y<H*(b+1)/nf;y++)for(int x=0;x<W;x++){
+      size_t i=(size_t)y*W+x;
+      float q=f.depth[i];
+      if(q<=0||!f.nrm[i]){f.ao[i]=1;continue;}
+      int cx=(x-ox)>>1,cy=(y-oy)>>1;
+      float sum=0,ws=0;
+      for(int j=-1;j<=2;j++){
+        int yy=cy+j;if(yy<0||yy>=hh)continue;
+        for(int k=-1;k<=2;k++){
+          int xx=cx+k;if(xx<0||xx>=hw)continue;
+          const float* h=&f.aoTmp[((size_t)yy*hw+xx)*2];
+          if(h[1]<=0)continue;
+          float dz=(q-h[1])/q;                // relative depth difference
+          float wd=1/(1+dz*dz*4000.f);
+          float ddx=(xx*2+ox)-x,ddy=(yy*2+oy)-y;
+          float wgt=wd/(1+.15f*(ddx*ddx+ddy*ddy));
+          sum+=h[0]*wgt;ws+=wgt;
+        }
+      }
+      float a=ws>1e-4f?sum/ws:1;
+      f.ao[i]=a;
+      if(a>=1)continue;
+      float kk=(1-a)*st;
+      float* o=&f.color[i*3];const float* am=&f.amb[i*3];
+      o[0]=std::max(0.f,o[0]-am[0]*kk);o[1]=std::max(0.f,o[1]-am[1]*kk);o[2]=std::max(0.f,o[2]-am[2]*kk);
+    }
+  });
+}
+
 // Blend this frame with the previous one, reprojected through the depth buffer.
 // The station does not move, so where the previous frame saw the same surface
 // (its depth there matches) the history is kept as is: sub-pixel slivers such
@@ -702,6 +834,7 @@ DrawStats render(const Scene& s,int ei,const Camera& cam,Frame& f,float trainDz,
   g_pool.run(nb,[&](int b){
     drawBand(V,f,b*rows,std::min(f.h,(b+1)*rows),bs[b],bc[b].data());
   });
+  if(!getenv("TP_NOAO"))ambientOcclusion(f.cur,f);
   if(f.taa)resolveTemporal(f);
   f.prev=f.cur;f.frameNo++;
   for(int b=0;b<nb;b++){

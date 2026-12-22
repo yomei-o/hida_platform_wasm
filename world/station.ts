@@ -1,7 +1,7 @@
 // The station in the track frame (local x = v across, local z = u along).
 // Positions from GSI / OSM (see frame.ts); looks from photos of the station.
 import * as T from 'three'
-import { box, span, mat, concrete, canvasMat, siding, plaster, checker, random, walkedAsphalt, paintedSteel, FONT, type Season } from '../scene/kit'
+import { recordFlipped, box, span, mat, concrete, canvasMat, siding, plaster, checker, random, walkedAsphalt, paintedSteel, FONT, type Season } from '../scene/kit'
 import { buildBuilding } from '../scene/building'
 import { buildTrain } from '../scene/train'
 import { BLD as OLD_BLD } from '../scene/layout'
@@ -322,9 +322,12 @@ export function buildStation(season:Season,withTrain=true){
   // The station building (scene/building.ts builds it facing +x along z):
   // turn it to face the forecourt (south-west, -v) along the platform.
   const bg=new T.Group()
+  const ax=BLD.v1+OLD_BLD.x0,az=(BLD.u0+BLD.u1)/2
+  recordFlipped({ax,az})
   buildBuilding(bg,season)
+  recordFlipped(null)
   bg.rotation.y=Math.PI
-  bg.position.set(BLD.v1+OLD_BLD.x0,0,(BLD.u0+BLD.u1)/2)
+  bg.position.set(ax,0,az)
   g.add(bg)
   // The train: three cars on track 2, as in the photo from the footbridge.
   if(withTrain)g.add(stationTrain())

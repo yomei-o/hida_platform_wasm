@@ -17,9 +17,9 @@ const io:IO={
 export async function bake(out:string) {
   const t0=Date.now()
   const log=(s:string)=>console.log(((Date.now()-t0)/1000).toFixed(1)+'s',s)
-  const {world,train}=await loadWorld(io,log)
+  const {world,train,walkways,obstacles}=await loadWorld(io,log)
   const sink=new FileSink()
-  await walkScene({day:world,train},{obstacles:[],walkways:[],layout:wasmLayout()},sink)
+  await walkScene({day:world,train},{obstacles,walkways,layout:wasmLayout()},sink)
   const bytes=sink.bytes()
   writeFileSync(out,bytes)
   log(`written: ${sink.nMesh} meshes, ${sink.stats.vertices} vertices, ${sink.stats.triangles} triangles, `+

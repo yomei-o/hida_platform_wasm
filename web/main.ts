@@ -88,7 +88,7 @@ async function boot(){
   progress(5,'駅を組み立て中')
   await yieldPage()
   const steps=['data','ground','town','station']
-  const {world,train}=await loadWorld(browserIO,async what=>{
+  const {world,train,walkways,obstacles}=await loadWorld(browserIO,async what=>{
     const i=steps.indexOf(what)
     progress(5+(i+1)*9,'駅と町を組み立て中: '+what)
     await yieldPage()
@@ -100,7 +100,7 @@ async function boot(){
   ERAS.forEach((e,i)=>sky[e]=skies[i])
   const sink=new WasmSink(M,sky)
   let last=performance.now()
-  await walkScene(eras,{obstacles:[],walkways:[],layout:wasmLayout()},sink,async(done,total)=>{
+  await walkScene(eras,{obstacles,walkways,layout:wasmLayout()},sink,async(done,total)=>{
     if(performance.now()-last>60){
       progress(42+40*done/total)
       last=performance.now()
@@ -139,6 +139,28 @@ function run(M:any){
   let scale=Number(params.get('scale')??0)||.5
   let lastScale=0
   const adaptive=!params.get('scale')
+  // Two modes (as in kamakura_crossing_wasm). Resolution (the default; G or the
+  // button): draw every device pixel (up to 2x) while standing still, dropping
+  // to the speed resolution only while walking or looking around. Speed
+  // (?quality=0): the resolution steps down to keep a frame near 30 ms.
+  const saved=(()=>{try{return localStorage.getItem('hida_quality')}catch{return null}})()
+  let quality=params.has('quality')?params.get('quality')!=='0':saved!=='0'
+  const fullRes=()=>Math.min(2,window.devicePixelRatio||1)
+  let lastInput=-1e9,moveScale=.5
+  const held=new Set<string>()
+  function setQuality(on:boolean){
+    quality=on
+    scale=on?fullRes():moveScale
+    lastScale=performance.now()
+    try{localStorage.setItem('hida_quality',on?'1':'0')}catch{}
+    $('quality').textContent=on?'速度優先にする (G)':'画質優先にする (G)'
+  }
+  setQuality(quality)
+  $('quality').addEventListener('click',e=>{e.stopPropagation();setQuality(!quality)})
+  window.addEventListener('keydown',e=>{if(e.code in KEYS)held.add(e.code)})
+  window.addEventListener('keyup',e=>held.delete(e.code))
+  window.addEventListener('mousemove',()=>{if(document.pointerLockElement===view)lastInput=performance.now()})
+  window.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')lastInput=performance.now()})
   let showInfo=params.get('perf')==='1'
   info.hidden=!showInfo
 
@@ -160,6 +182,7 @@ function run(M:any){
     else if(e.code==='KeyH')document.body.classList.toggle('help')
     else if(e.code==='KeyF')toggleFull()
     else if(e.code==='KeyP'){showInfo=!showInfo;info.hidden=!showInfo}
+    else if(e.code==='KeyG')setQuality(!quality)
     else if(e.code==='Escape')document.body.classList.add('help')
   })
   window.addEventListener('keyup',e=>{if(e.code in KEYS)M._tp_key(KEYS[e.code],0)})
@@ -189,6 +212,8 @@ function run(M:any){
   function frame(now:number){
     const dt=Math.min(.072,(now-prev)/1000)
     prev=now
+    if(held.size)lastInput=now
+    if(quality)scale=now-lastInput<400?moveScale:fullRes()
     const cw=Math.max(1,Math.round(stage.clientWidth*scale)),ch=Math.max(1,Math.round(stage.clientHeight*scale))
     if(view.width!==cw||view.height!==ch){view.width=cw;view.height=ch}
     const t0=performance.now()
@@ -199,12 +224,13 @@ function run(M:any){
     ctx.putImageData(img,0,0)
     const ms=performance.now()-t0
     avg=avg*.9+ms*.1
-    if(adaptive&&now-lastScale>1500){
+    if(adaptive&&!quality&&now-lastScale>1500){
       // Keep the frame near 30 ms with a few fixed resolution steps, changed
       // at most every 1.5 s. Rescaling every frame made the picture shimmer.
       const i=STEPS.indexOf(scale)
       if(avg>42&&i>0){scale=STEPS[i-1];lastScale=now}
       else if(avg<20&&i<STEPS.length-1){scale=STEPS[i+1];lastScale=now}
+      moveScale=scale
     }
     const p=M._tp_info()>>2,f=heapF32()
     if(showInfo){
@@ -215,7 +241,7 @@ function run(M:any){
     if(now-engineAt>500){
       engineAt=now
       engine.innerHTML=`描画: <b>WebGL・WebGPU なし</b> — CPU（C++→WASM, ${HIDA_THREADS} スレッド）で描いて Canvas 2D に転送 · `+
-        `${cw}×${ch} ${avg.toFixed(0)} ms · このブラウザの WebGL ${glAvail?'あり':'なし'} / WebGPU ${gpuAvail?'あり':'なし'}（どちらも未使用）`
+        `${quality?'画質優先':'速度優先'} ${cw}×${ch} ${avg.toFixed(0)} ms · このブラウザの WebGL ${glAvail?'あり':'なし'} / WebGPU ${gpuAvail?'あり':'なし'}（どちらも未使用）`
     }
     $('year').textContent=LABELS[eraNames[f[p+6]]]??''
     requestAnimationFrame(frame)

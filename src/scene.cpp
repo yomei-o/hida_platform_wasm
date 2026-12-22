@@ -472,9 +472,11 @@ void finishScene(Scene& s) {
     });
   // The walkable area, grown: shadows and sky visibility are measured here.
   Vec3 lo{1e9f,-2,1e9f},hi{-1e9f,14,-1e9f};
-  for(const Walkway& w:s.walkways){
-    lo.x=std::min(lo.x,std::min(w.x0,w.x1));hi.x=std::max(hi.x,std::max(w.x0,w.x1));
-    lo.z=std::min(lo.z,std::min(w.z0,w.z1));hi.z=std::max(hi.z,std::max(w.z0,w.z1));
+  // Walkways are in the track frame (x across, z along view[0..1]).
+  for(const Walkway& w:s.walkways)for(int c=0;c<4;c++){
+    float lx=c&1?w.x1:w.x0,lz=c&2?w.z1:w.z0;
+    float x=lz*s.view[0]+lx*s.view[1],z=lz*s.view[1]-lx*s.view[0];
+    lo.x=std::min(lo.x,x);hi.x=std::max(hi.x,x);lo.z=std::min(lo.z,z);hi.z=std::max(hi.z,z);
   }
   // No walkways (a free camera): the station and the streets around it.
   if(s.walkways.empty()){lo={-170,-4,-170};hi={170,24,170};}

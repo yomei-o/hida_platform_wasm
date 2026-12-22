@@ -187,6 +187,12 @@ struct Frame {
   std::vector<float> color;   // linear RGB
   std::vector<float> depth;   // 1/w, 0 = empty
   std::vector<uint32_t> rgba; // final, for the canvas
+  // Ambient occlusion (GTAO in screen space, from kamakura_crossing_wasm): the
+  // indirect light of each opaque pixel (after fog), its normal, the occlusion.
+  std::vector<float> amb;      // linear RGB
+  std::vector<uint16_t> nrm;   // octahedral world normal, 0 = none
+  std::vector<float> ao,aoTmp;
+  float aoStrength=1,aoRadius=.9f;
   // Temporal anti-aliasing: sub-pixel jitter each frame, then blend with the
   // previous frame reprojected through the depth.
   bool taa=true;

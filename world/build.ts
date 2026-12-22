@@ -2,7 +2,8 @@
 // page: load the GSI data, adjust the photos, build terrain, town, trees and
 // the station. `io` hides fetch (browser) versus files (Node).
 import * as T from 'three'
-import { loadSurfaces, record } from '../scene/kit'
+import { loadSurfaces, record, walkways, obstacles } from '../scene/kit'
+import { buildWalkways } from './walk'
 import { Ground, parseDem, buildGround, processPhoto } from './ground'
 import { buildTown, buildTrees } from './town'
 import { buildStation, stationTrain } from './station'
@@ -32,8 +33,9 @@ export async function loadWorld(io:IO,step:(s:string)=>void|Promise<void>=()=>{}
   const [nearB,farB,town,nearP,farP]=await Promise.all([
     io.bin('dem_near.bin'),io.bin('dem_far.bin'),io.json('town.json'),io.image('photo_near.jpg'),io.image('photo_far.jpg')])
   await loadSurfaces(io.texture,opts.normals)
-  // The old walkways of scene/ are in another frame: this world has none yet.
-  record(false)
+  // Walkways and obstacles are recorded in the track frame while building.
+  walkways.length=0;obstacles.length=0
+  record(true)
   await step('data')
   const ground=new Ground(parseDem(nearB),parseDem(farB))
   const world=new T.Group()
@@ -44,8 +46,10 @@ export async function loadWorld(io:IO,step:(s:string)=>void|Promise<void>=()=>{}
   world.add(buildTrees(raw,640,ground,skip))
   await step('town')
   world.add(buildStation('summer',false))
+  buildWalkways(ground)
+  record(false)
   await step('station')
-  return {world,train:stationTrain(),ground}
+  return {world,train:stationTrain(),ground,walkways:[...walkways],obstacles:[...obstacles]}
 }
 
 // What the WASM renderer needs besides meshes: where to start, which way the

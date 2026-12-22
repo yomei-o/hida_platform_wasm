@@ -417,16 +417,25 @@ export const walkways:Walkway[]=[]
 export const obstacles:Obstacle[]=[]
 let recording=true
 export function record(on:boolean){recording=on}
+// While a part is built in its own frame and then turned half round (the
+// station building), map its walkways into the caller's frame: (x,z) -> (ax-x, az-z).
+let flip:{ax:number,az:number}|null=null
+export function recordFlipped(f:{ax:number,az:number}|null){flip=f}
+const fx=(x:number)=>flip?flip.ax-x:x, fz=(z:number)=>flip?flip.az-z:z
 export function floor(x0:number,z0:number,x1:number,z1:number,y:number){
+  x0=fx(x0);x1=fx(x1);z0=fz(z0);z1=fz(z1)
   if(recording)walkways.push({x0:Math.min(x0,x1),z0:Math.min(z0,z1),x1:Math.max(x0,x1),z1:Math.max(z0,z1),y0:y,y1:y,axis:-1})
 }
 // Stairs or a ramp: height ya at the (xa|za) end, yb at the (xb|zb) end.
 export function stairsX(xa:number,xb:number,z0:number,z1:number,ya:number,yb:number){
+  xa=fx(xa);xb=fx(xb);z0=fz(z0);z1=fz(z1)
   if(recording)walkways.push({x0:xa,z0:Math.min(z0,z1),x1:xb,z1:Math.max(z0,z1),y0:ya,y1:yb,axis:0})
 }
 export function stairsZ(x0:number,x1:number,za:number,zb:number,ya:number,yb:number){
+  x0=fx(x0);x1=fx(x1);za=fz(za);zb=fz(zb)
   if(recording)walkways.push({x0:Math.min(x0,x1),z0:za,x1:Math.max(x0,x1),z1:zb,y0:ya,y1:yb,axis:1})
 }
 export function block(x0:number,z0:number,x1:number,z1:number,y0:number,y1:number){
+  x0=fx(x0);x1=fx(x1);z0=fz(z0);z1=fz(z1)
   if(recording)obstacles.push({x:(x0+x1)/2,z:(z0+z1)/2,w:Math.abs(x1-x0)/2,d:Math.abs(z1-z0)/2,y0,y1})
 }

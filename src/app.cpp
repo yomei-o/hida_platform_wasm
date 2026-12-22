@@ -50,8 +50,10 @@ int eraIndex(const char* name){
   return 0;
 }
 
-// The walkway at (x,z) whose height continues from y; -1 if none.
-int walkwayAt(float x,float z,float y){
+// The walkway at (x,z) whose height continues from y; -1 if none. The one
+// underfoot (`current`) is kept while it still fits; a flight of stairs or a
+// slope is taken from a floor only at its foot, so paths can run past them.
+int walkwayAt(float x,float z,float y,int current=-1){
   int best=-1;float bd=1e9f;
   const auto& ws=app->scene.walkways;
   for(int i=0;i<(int)ws.size();i++){
@@ -59,11 +61,23 @@ int walkwayAt(float x,float z,float y){
     if(x<std::min(w.x0,w.x1)||x>std::max(w.x0,w.x1)||z<std::min(w.z0,w.z1)||z>std::max(w.z0,w.z1))continue;
     float d=std::fabs(w.heightAt(x,z)-y);
     if(d>=.5f)continue;
-    // Stairs win over the floor they start from, so walking onto them climbs.
-    if(w.axis>=0)d-=.25f;
+    // Precedence: the stairs underfoot > stairs at their foot > the floor underfoot.
+    if(i==current)d-=w.axis>=0?2.f:1.f;
+    else if(w.axis>=0&&d<.22f)d-=1.5f;
     if(d<bd){bd=d;best=i;}
   }
   return best;
+}
+
+// Walkways and obstacles are in the track frame (x = across, z = along the
+// line, see world/frame.ts); the walker moves in world space.
+inline void toLocal(float x,float z,float& lx,float& lz){
+  const float dx=app->scene.view[0],dz=app->scene.view[1];
+  lx=x*dz-z*dx;lz=x*dx+z*dz;
+}
+inline void toWorld(float lx,float lz,float& x,float& z){
+  const float dx=app->scene.view[0],dz=app->scene.view[1];
+  x=lz*dx+lx*dz;z=lz*dz-lx*dx;
 }
 
 // Move from (x,z) by (dx,dz): stay on the walkways, slide along their edges,
@@ -71,8 +85,11 @@ int walkwayAt(float x,float z,float y){
 void move(Walk& w,float dx,float dz){
   const auto& ws=app->scene.walkways;
   if(ws.empty()){w.px+=dx;w.pz+=dz;return;}
+  float px,pz,ldx,ldz;
+  toLocal(w.px,w.pz,px,pz);
+  ldx=dx*app->scene.view[1]-dz*app->scene.view[0];ldz=dx*app->scene.view[0]+dz*app->scene.view[1];
   auto tryAt=[&](float x,float z)->bool{
-    int i=walkwayAt(x,z,w.floor);
+    int i=walkwayAt(x,z,w.floor,w.on);
     if(i<0)return false;
     float y=ws[i].heightAt(x,z);
     if(ws[i].axis<0){
@@ -86,17 +103,19 @@ void move(Walk& w,float dx,float dz){
         if(d2==0)return false;
         float push=r/std::sqrt(d2)-1;
         x+=ox*push;z+=oz*push;
-        int j=walkwayAt(x,z,w.floor);
+        int j=walkwayAt(x,z,w.floor,i);
         if(j<0)return false;
         i=j;y=ws[i].heightAt(x,z);
       }
     }
-    w.px=x;w.pz=z;w.floor=y;w.on=i;
+    px=x;pz=z;w.floor=y;w.on=i;
     return true;
   };
-  if(tryAt(w.px+dx,w.pz+dz))return;
-  if(std::fabs(dx)>1e-6f&&tryAt(w.px+dx,w.pz))return;
-  if(std::fabs(dz)>1e-6f)tryAt(w.px,w.pz+dz);
+  if(!tryAt(px+ldx,pz+ldz)){
+    if(!(std::fabs(ldx)>1e-6f&&tryAt(px+ldx,pz)))
+      if(std::fabs(ldz)>1e-6f)tryAt(px,pz+ldz);
+  }
+  toWorld(px,pz,w.px,w.pz);
 }
 
 enum Key { K_W,K_A,K_S,K_D,K_SHIFT,K_C,K_LEFT,K_RIGHT,K_UP,K_DOWN,K_Q,K_E };
@@ -199,11 +218,12 @@ void spawnWalker(){
   const Scene& s=app->scene;
   w.px=s.spawn[0];w.pz=s.spawn[1];w.yaw=w.aim=s.spawn[2];w.pitch=w.tilt=s.spawn[3];
   // Start on the highest walkway under the spawn point (a footbridge deck).
-  float best=-1e9f;
+  float best=-1e9f,lx,lz;
+  toLocal(w.px,w.pz,lx,lz);
   for(int i=0;i<(int)s.walkways.size();i++){
     const Walkway& k=s.walkways[i];
-    if(w.px<std::min(k.x0,k.x1)||w.px>std::max(k.x0,k.x1)||w.pz<std::min(k.z0,k.z1)||w.pz>std::max(k.z0,k.z1))continue;
-    float y=k.heightAt(w.px,w.pz);
+    if(lx<std::min(k.x0,k.x1)||lx>std::max(k.x0,k.x1)||lz<std::min(k.z0,k.z1)||lz>std::max(k.z0,k.z1))continue;
+    float y=k.heightAt(lx,lz);
     if(y>best){best=y;w.on=i;}
   }
   w.floor=w.feet=best>-1e8f?best:s.view[2]-1.563f;
