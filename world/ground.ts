@@ -80,7 +80,8 @@ function vn(x:number,y:number){
 }
 const lin=(v:number)=>{v/=255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4)}
 const srgb=(v:number)=>{v=Math.max(0,Math.min(1,v));return 255*(v<=.0031308?v*12.92:1.055*Math.pow(v,1/2.4)-.055)}
-export function processPhoto(src:CanvasImageSource&{width:number,height:number},half:number,g:Ground){
+export function processPhoto(src:CanvasImageSource&{width:number,height:number},half:number,g:Ground,season:'summer'|'winter'='summer'){
+  const winter=season==='winter'
   const W=src.width,H=src.height
   const c=document.createElement('canvas') as HTMLCanvasElement
   c.width=W;c.height=H
@@ -128,7 +129,18 @@ export function processPhoto(src:CanvasImageSource&{width:number,height:number},
         let gu=cv*(half>1000?18:10);gu=gu<-1?-1:gu>1?1:gu
         const kk=(1-.38*Math.max(0,gu)+.25*Math.max(0,-gu))*(1-.3*ced)*(1+.25*brd)
         f[0]*=kk*(1-.15*ced+.25*brd);f[1]*=kk*(1+.05*brd);f[2]*=kk*(1+.12*ced-.2*brd)
+        if(winter){
+          // Snow on the woods: broadleaf (bare) woods and clearings go white-grey, the dark
+          // cedar and cypress stands show through, the crowns speckle it.
+          let sf=.42+.4*brd-.9*ced-.8*(cr-.5)-.4*Math.max(0,gu);sf=sf<0?0:sf>.9?.9:sf
+          f[0]+=(.5-f[0])*sf;f[1]+=(.52-f[1])*sf;f[2]+=(.56-f[2])*sf
+        }
         r+=(f[0]-r)*s;gg+=(f[1]-gg)*s;b+=(f[2]-b)*s
+      }
+      if(winter&&s<1){
+        // Fields, yards and roofs under snow; roads and the river stay darker.
+        const ll=.2126*r+.7152*gg+.0722*b,k=(.9-.5*(ll<.03?1-ll/.03:0))*(1-s)
+        r+=(.66-r)*k;gg+=(.68-gg)*k;b+=(.72-b)*k
       }
       d[o]=srgb(r);d[o+1]=srgb(gg);d[o+2]=srgb(b);d[o+3]=255
     }

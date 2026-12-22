@@ -4,6 +4,9 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 export type Season='summer'|'winter'
+// The season the world is being built for (world/build.ts sets it before building).
+export let SEASON:Season='summer'
+export function setSeason(s:Season){SEASON=s}
 
 // ---- surfaces (CC0 photos, loaded before the build starts)
 const surfaces=new Map<string,T.Texture>()
@@ -128,7 +131,7 @@ export function walkedAsphalt(tone='#77736d'){
     // oil and water marks (dark), a lighter worn path where people walk
     for(let i=0;i<7;i++){const x=r()*w,y=r()*h,rr=20+r()*60,gg=c.createRadialGradient(x,y,0,x,y,rr);gg.addColorStop(0,`rgba(15,14,12,${.25+r()*.25})`);gg.addColorStop(1,'rgba(15,14,12,0)');c.fillStyle=gg;c.fillRect(x-rr,y-rr,2*rr,2*rr)}
     {const gw=c.createLinearGradient(w*.3,0,w*.7,0);gw.addColorStop(0,'rgba(230,225,215,0)');gw.addColorStop(.5,'rgba(230,225,215,.12)');gw.addColorStop(1,'rgba(230,225,215,0)');c.fillStyle=gw;c.fillRect(0,0,w,h)}
-  },{repeat:true,rough:.85}))
+  },{repeat:true,rough:.85}),true)
 }
 // Painted steel: faded paint, rust at the edges and bolts.
 export function paintedSteel(tone='#6d7678'){
@@ -141,8 +144,8 @@ export function paintedSteel(tone='#6d7678'){
 
 // ---- surface patterns drawn on canvases (cached by their arguments)
 const pats=new Map<string,T.MeshStandardMaterial>()
-function cached(key:string,make:()=>T.MeshStandardMaterial){
-  let m=pats.get(key);if(!m){m=make();pats.set(key,m)}return m
+function cached(key:string,make:()=>T.MeshStandardMaterial,cleared=false){
+  let m=pats.get(key);if(!m){m=make();if(cleared)m.userData.cleared=true;pats.set(key,m)}return m
 }
 function speckle(c:CanvasRenderingContext2D,w:number,h:number,n:number,a:number,seed:number){
   const r=random(seed)

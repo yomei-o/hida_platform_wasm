@@ -2,7 +2,7 @@
 // page: load the GSI data, adjust the photos, build terrain, town, trees and
 // the station. `io` hides fetch (browser) versus files (Node).
 import * as T from 'three'
-import { loadSurfaces, record, walkways, obstacles } from '../scene/kit'
+import { loadSurfaces, record, walkways, obstacles, setSeason, type Season } from '../scene/kit'
 import { buildWalkways } from './walk'
 import { Ground, parseDem, buildGround, processPhoto } from './ground'
 import { buildTown, buildTrees } from './town'
@@ -30,7 +30,9 @@ export function skip(x:number,z:number){
 // The view from the public footbridge down the line (the famous photo).
 export const PHOTO_VIEW={u:NB.u+1.05,v:(T1+T2)/2+.3,y:DECK+1.62,yaw:-.01,pitch:-.115,fov:35}
 
-export async function loadWorld(io:IO,step:(s:string)=>void|Promise<void>=()=>{},opts:{normals?:boolean,detail?:number}={}){
+export async function loadWorld(io:IO,step:(s:string)=>void|Promise<void>=()=>{},opts:{normals?:boolean,detail?:number,season?:Season}={}){
+  const season=opts.season??'summer'
+  setSeason(season)
   const [nearB,farB,town,nearP,farP]=await Promise.all([
     io.bin('dem_near.bin'),io.bin('dem_far.bin'),io.json('town.json'),io.image('photo_near.jpg'),io.image('photo_far.jpg')])
   await loadSurfaces(io.texture,opts.normals)
@@ -40,13 +42,13 @@ export async function loadWorld(io:IO,step:(s:string)=>void|Promise<void>=()=>{}
   await step('data')
   const ground=new Ground(parseDem(nearB),parseDem(farB))
   const world=new T.Group()
-  world.add(buildGround(ground,processPhoto(nearP,640,ground),processPhoto(farP,5000,ground),opts.detail??1))
+  world.add(buildGround(ground,processPhoto(nearP,640,ground,season),processPhoto(farP,5000,ground,season),opts.detail??1))
   await step('ground')
   world.add(buildTown(town,ground,skip))
   const raw=nearP.getContext('2d')!.getImageData(0,0,nearP.width,nearP.height)
   world.add(buildTrees(raw,640,ground,skip))
   await step('town')
-  world.add(buildStation('summer',false,ground))
+  world.add(buildStation(season,false,ground))
   buildWalkways(ground)
   record(false)
   await step('station')

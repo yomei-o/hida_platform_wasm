@@ -17,7 +17,8 @@ const io:IO={
 const lin=(v:number)=>{v/=255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4)}
 
 export async function gather(){
-  const {world}=await loadWorld(io)
+  const winter=process.env.SEASON==='winter'
+  const {world}=await loadWorld(io,()=>{},{season:winter?'winter':'summer'})
   world.updateMatrixWorld(true)
   // Small copies of every texture, to read a triangle's colour.
   const small=new Map<any,{w:number,h:number,d:Uint8ClampedArray}|null>()
@@ -66,6 +67,9 @@ export async function gather(){
           const x=Math.min(tex.w-1,Math.floor(u*tex.w)),y=Math.min(tex.h-1,Math.floor((1-v)*tex.h)),q=(y*tex.w+x)*4
           r*=lin(tex.d[q]);gg*=lin(tex.d[q+1]);bb*=lin(tex.d[q+2])
         }
+        // winter: what faces up is under snow (as render.cpp draws it), walked ground half
+        if(winter&&(m.metalness??0)<.5){const nY=new T.Vector3().subVectors(b,a).cross(new T.Vector3().subVectors(c,a)).normalize().y
+          if(nY>.6){const k=m.userData.cleared?.4:.85;r+=(.85-r)*k;gg+=(.87-gg)*k;bb+=(.9-bb)*k}}
         alb.push(Math.min(.9,r*metalLoss),Math.min(.9,gg*metalLoss),Math.min(.9,bb*metalLoss))
       }
     }

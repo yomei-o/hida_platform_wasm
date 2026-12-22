@@ -6,7 +6,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Ground } from './ground'
 import { toTrack } from './frame'
-import { paintPatina } from '../scene/kit'
+import { paintPatina, SEASON } from '../scene/kit'
 
 type Bld={c:number,g:[number,number][][]}
 function rand(seed:number){return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)}
@@ -102,7 +102,7 @@ function roofTexture(){
 
 export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:number)=>boolean){
   const r=rand(1934)
-  const walls:T.BufferGeometry[]=[],timber:T.BufferGeometry[]=[],roofs:T.BufferGeometry[]=[],flat:T.BufferGeometry[]=[],details:T.BufferGeometry[]=[]
+  const walls:T.BufferGeometry[]=[],timber:T.BufferGeometry[]=[],roofs:T.BufferGeometry[]=[],flat:T.BufferGeometry[]=[],details:T.BufferGeometry[]=[],snow:T.BufferGeometry[]=[],ice:T.BufferGeometry[]=[]
   const col=new T.Color()
   const paint=(g:T.BufferGeometry,hex:number,jit:number)=>{
     col.setHex(hex);if(jit>0)col.multiplyScalar(1-jit/2+r()*jit)   // jit 0: no draw from r()
@@ -174,6 +174,22 @@ export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:
       eave.deleteAttribute('uv');eave.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(eave.attributes.position.count*2),2))
       const rc=ROOFS[Math.floor(r()*ROOFS.length)]
       roofs.push(paint(rg,rc,.15));roofs.push(paint(eave,0x5a524a,.1))
+      if(SEASON==='winter'&&Math.hypot(rect.cx,rect.cz)<500){
+        // 40-70 cm of snow on the roof, rounded over the eaves (a thick white slab along the
+        // eave line, its top following the slope), and icicles on houses near the station.
+        const th=.4+Math.abs(Math.sin(rect.cx*7.1+rect.cz*3.3))*.3
+        for(const sd of [-1,1]){
+          const sl=new T.BoxGeometry(2*L+.2,th,1.4);sl.rotateX(sd*Math.atan2(rise,S));sl.translate(0,top+th*.45+.35*rise/S,sd*(S-.55))
+          sl.rotateY(-(rect.a+(long?0:Math.PI/2)));sl.translate(rect.cx,0,rect.cz)
+          sl.deleteAttribute('uv');sl.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(sl.attributes.position.count*2),2))
+          snow.push(paint(sl,0xeef2f6,0))
+          if(Math.hypot(rect.cx,rect.cz)<110)for(let x=-L+.2;x<L-.2;x+=.3+Math.abs(Math.sin(x*91.7+rect.cx))*.4){
+            const len=.08+Math.abs(Math.sin(x*37.3+rect.cz))**3*.7,ic=new T.CylinderGeometry(.035,.004,len,4)
+            ic.translate(x,top-len/2-.02,sd*(S+.05));ic.rotateY(-(rect.a+(long?0:Math.PI/2)));ic.translate(rect.cx,0,rect.cz)
+            ice.push(paint(ic,0xd6e2ea,0))
+          }
+        }
+      }
       // Two-storey houses: a pent roof (hisashi) around the first floor,
       // 0.7 m deep. Under a low sun it draws a shadow line across the front,
       // which is most of what makes a Furukawa street read in depth.
@@ -239,7 +255,8 @@ export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:
   const flatM=new T.MeshStandardMaterial({vertexColors:true,roughness:.9})
   const timberM=new T.MeshStandardMaterial({vertexColors:true,map:timberTexture(),roughness:.85})
   const detM=new T.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:.2})
-  for(const [list,m] of [[walls,wallM],[timber,timberM],[roofs,roofM],[flat,flatM],[details,detM]] as [T.BufferGeometry[],T.Material][]){
+  const snowM=new T.MeshStandardMaterial({vertexColors:true,roughness:.95}),iceM=new T.MeshStandardMaterial({vertexColors:true,roughness:.15,metalness:.1})
+  for(const [list,m] of [[walls,wallM],[timber,timberM],[roofs,roofM],[flat,flatM],[details,detM],[snow,snowM],[ice,iceM]] as [T.BufferGeometry[],T.Material][]){
     // Merge in chunks so frustum culling still helps.
     for(let i=0;i<list.length;i+=400){
       const g=mergeGeometries(list.slice(i,i+400).map(x=>{if(!x.index)return x;return x.toNonIndexed()}),false)

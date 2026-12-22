@@ -34,12 +34,14 @@ function faceTextures(gi:GI){
 
 // Patch every standard material under `root` to take its ambient light from
 // the probes. `scale` converts bake units to this renderer's light units.
+// Winter: set before applyGI (viewer/main.ts); the shaders then lay snow on what faces up.
+export const snowOn={value:0}
 export function applyGI(root:T.Object3D,gi:GI,scale:number){
   const tex=faceTextures(gi)
   const uniforms={
     giTex0:{value:tex[0]},giTex1:{value:tex[1]},giTex2:{value:tex[2]},giTex3:{value:tex[3]},giTex4:{value:tex[4]},giTex5:{value:tex[5]},
     giOrigin:{value:new T.Vector3(gi.u0,gi.v0,gi.y0)},giPitch:{value:new T.Vector3(gi.pu,gi.pv,gi.py)},
-    giCount:{value:new T.Vector3(gi.nu,gi.nv,gi.ny)},giAxes:{value:new T.Vector4(D.x,D.z,N.x,N.z)},giScale:{value:scale},
+    giCount:{value:new T.Vector3(gi.nu,gi.nv,gi.ny)},giAxes:{value:new T.Vector4(D.x,D.z,N.x,N.z)},giScale:{value:scale},snowAmt:snowOn,
   }
   const done=new Set<T.Material>()
   root.traverse(o=>{
@@ -49,6 +51,8 @@ export function applyGI(root:T.Object3D,gi:GI,scale:number){
     done.add(m)
     const prev=m.onBeforeCompile,pk=m.customProgramCacheKey()
     const ud=m.userData,weather=!(ud.organic||ud.canopy||ud.indoor||ud.lamp)&&!m.transparent&&m.emissive.r+m.emissive.g+m.emissive.b<=0
+    // winter snow on what faces up (src/render.cpp): not on lamps, glass, metal, the photo ground
+    const snowable=snowOn.value>0&&!(ud.canopy||ud.indoor||ud.lamp)&&!m.transparent&&m.emissive.r+m.emissive.g+m.emissive.b<=0&&(m.metalness??0)<.5,cleared=!!ud.cleared
     m.onBeforeCompile=(s,r)=>{
       prev?.call(m,s,r)
       Object.assign(s.uniforms,uniforms)
@@ -63,7 +67,8 @@ export function applyGI(root:T.Object3D,gi:GI,scale:number){
         varying vec3 vGiWorld;
         uniform highp sampler3D giTex0,giTex1,giTex2,giTex3,giTex4,giTex5;
         uniform vec3 giOrigin,giPitch,giCount;uniform vec4 giAxes;uniform float giScale;
-        ${weather?`
+        uniform float snowAmt;
+        ${weather||snowable?`
         float wvh(ivec2 p){uint h=uint(p.x)*1597334677u^uint(p.y)*3812015801u;h^=h>>16;h*=2246822519u;h^=h>>13;return float(h&65535u)/65535.;}
         float wvn(vec2 x){vec2 i=floor(x),f=x-i;f=f*f*(3.-2.*f);ivec2 k=ivec2(i);
           float a=wvh(k),b=wvh(k+ivec2(1,0)),c=wvh(k+ivec2(0,1)),d=wvh(k+ivec2(1,1));return a+(b-a)*f.x+(c-a)*f.y+(a-b-c+d)*f.x*f.y;}`:''}`)
@@ -78,6 +83,17 @@ export function applyGI(root:T.Object3D,gi:GI,scale:number){
           float t=min(1.,(1.-k)*2.2);
           diffuseColor.rgb*=k*vec3(1.,1.-.07*t,1.-.18*t);
         }`:'#include <map_fragment>')
+      .replace('#include <color_fragment>',snowable?`#include <color_fragment>
+        { // snow (src/render.cpp): drifts on what faces up; walked ground only in patches with wet slush
+          vec3 n=normalize(cross(dFdx(vGiWorld),dFdy(vGiWorld)));
+          float up=smoothstep(.4,.8,n.y);
+          vec2 q=vGiWorld.xz;
+          float p=wvn(q*.7)*.6+wvn(q*2.9+vec2(7))*.4;
+          ${cleared?'float cov=smoothstep(.58,.8,p)*.85;diffuseColor.rgb*=1.-.3*snowAmt*up*smoothstep(.45,.75,1.-p);':'float cov=smoothstep(.02,.26,p);'}
+          float k=snowAmt*up*cov;
+          float fine=wvn(q*9.);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(${cleared?'.62':'.9'})*(.9+.1*fine)*vec3(.98,.99,1.02),k);
+        }`:'#include <color_fragment>')
       .replace('#include <lights_fragment_maps>',`#include <lights_fragment_maps>
         {
           vec3 nw=normalize(inverseTransformDirection(geometryNormal,viewMatrix));
@@ -103,7 +119,7 @@ export function applyGI(root:T.Object3D,gi:GI,scale:number){
           }
         }`)
     }
-    m.customProgramCacheKey=()=>'gi'+(weather?'w':'')+pk
+    m.customProgramCacheKey=()=>'gi'+(weather?'w':'')+(snowable?(cleared?'sc':'s'):'')+pk
     m.needsUpdate=true
   })
   return done.size

@@ -1,7 +1,7 @@
 // The station in the track frame (local x = v across, local z = u along).
 // Positions from GSI / OSM (see frame.ts); looks from photos of the station.
 import * as T from 'three'
-import { recordFlipped, paintPatina, bunch, at, leafy, leafMat, box, span, gable, mat, concrete, weeds, canvasMat, siding, plaster, checker, random, walkedAsphalt, paintedSteel, FONT, type Season } from '../scene/kit'
+import { recordFlipped, paintPatina, bunch, at, leafy, leafMat, SEASON, box, span, gable, mat, concrete, weeds, canvasMat, siding, plaster, checker, random, walkedAsphalt, paintedSteel, FONT, type Season } from '../scene/kit'
 import { buildBuilding } from '../scene/building'
 import { buildTrain } from '../scene/train'
 import { BLD as OLD_BLD } from '../scene/layout'
@@ -278,7 +278,7 @@ function lineside(g:T.Group){
   const blade=new T.BufferGeometry()
   blade.setAttribute('position',new T.Float32BufferAttribute([-.5,0,0, .5,0,0, 0,1,0],3))
   blade.setAttribute('normal',new T.Float32BufferAttribute([0,.3,1, 0,.3,1, 0,.3,1],3))
-  for(let i=0;i<1400;i++){
+  for(let i=0;i<(SEASON==='winter'?0:1400);i++){
     const u=-200+r()*320,band=r()
     const v=band<.3?T3+1.6+r()*.6:band<.45?T1-1.9-r()*.3:band<.6?T3+3.0+r()*.6:band<.8?[T1,T2,T3][Math.floor(r()*3)]+(r()<.5?-1:1)*(.75+r()*.5):(T1+T2)/2+(r()<.5?-1:1)*(.75+r()*.15)
     const inTrack=band>=.6,h=inTrack?.07+r()*.13:.12+r()*.28,n=inTrack?5+Math.floor(r()*6):8+Math.floor(r()*10)
@@ -300,6 +300,20 @@ function lineside(g:T.Group){
     bunch(g,leafMat(greens[k]),hedge[k])
     bunch(g,mat([0x3d4a20,0x55602a,0x6a6e32,0x8a7650][k],{rough:.95,organic:true,side:T.DoubleSide}),wd[k])
   }
+}
+
+// Winter: ploughed and shovelled snow heaped along the platforms' back edges, beside the
+// tracks and on the bank, in lumpy ridges of rounded heaps.
+function snowBanks(g:T.Group){
+  const r=random(1717),heap=new T.SphereGeometry(1,16,10),out:T.BufferGeometry[]=[]
+  const row=(v:number,u0:number,u1:number,y:number,w:number,h:number)=>{
+    for(let u=u0;u<u1;u+=.9+r()*.9)out.push(at(heap,v+(r()-.5)*w*.3,y,u,w*(.7+r()*.5),h*(.6+r()*.7),.9+r()*.9,r()*3))
+  }
+  row(P1.v0+.45,P1.u0+2,P1.u1-2,PLAT,.55,.45)          // platform 1, against the fence
+  row((ISL.v0+ISL.v1)/2,ISL.u0+3,-2,PLAT,.5,.35)        // the island, down the middle
+  row(T3+2.3,-160,90,0,.8,.5)                           // beyond track 3
+  row(P1.v0-.8,-100,P1.u0,0,.9,.6)                      // along the path by the yard
+  bunch(g,mat(0xeef1f4,{rough:.95}),out)
 }
 
 // The left foreground of the photo from the footbridge: a white two-storey building with its
@@ -486,6 +500,7 @@ export function buildStation(season:Season,withTrain=true,ground?:{height:(x:num
     const m=new T.Mesh(new T.PlaneGeometry(.9,.45),sg);m.position.set(v,v<P1.v1?PLAT+.85:1.05,u);m.rotation.y=ry;g.add(m)
   }
   if(ground)leftside(g,ground)
+  if(season==='winter')snowBanks(g)
   stationBridge(g)
   publicBridge(g)
   clutter(g)
