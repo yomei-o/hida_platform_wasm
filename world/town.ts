@@ -28,7 +28,8 @@ function bestRect(pts:[number,number][]){
 function ringArea(r:[number,number][]){let s=0;for(let i=0;i<r.length-1;i++)s+=r[i][0]*r[i+1][1]-r[i+1][0]*r[i][1];return s/2}
 
 const WALLS=[0xefebe2,0xe9e3d6,0xd9d4c8,0xc9c6bf,0xb8bcbd,0x9a968f,0x8a7a68,0xe2d9c6,0xf2f0ea]
-const ROOFS=[0x3a3634,0x4a3a32,0x5b4233,0x2e3238,0x6a4a38,0x3d4a52,0x4f4a45,0x6e3e2c,0x5d6064,0x7a5a42]
+// Sheet and tile in the photo: dark browns and greys, no bright reds.
+const ROOFS=[0x3a3634,0x4a3a32,0x51402f,0x2e3238,0x5a4536,0x3d454a,0x4f4a45,0x553a2e,0x5d6064,0x5e4a3c]
 
 // Walls get a facade texture: storeys, windows, a dark base.
 function facadeTexture(){
@@ -137,7 +138,8 @@ export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:
       }
     }
     // Old wooden town houses with timber fronts, or plain modern walls.
-    if(pitched&&r()<.45)timber.push(paint(wg,0xf0ece2,.08))
+    const isTimber=pitched&&r()<.45
+    if(isTimber)timber.push(paint(wg,0xf0ece2,.08))
     else walls.push(paint(wg,WALLS[Math.floor(r()*WALLS.length)],.12))
     count++
     if(pitched){
@@ -189,11 +191,35 @@ export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:
           if(hs(4+sd)<.6)put(new T.BoxGeometry(.8,.56,.28),(hs(6+sd)-.5)*(L-1.2),y0+.05,sd*(wallZ+.16),0xd8d6cf)
           if(h>5&&hs(8+sd)<.35)put(new T.BoxGeometry(.75,.5,.26),(hs(9+sd)-.5)*(L-1),y0+3.3,sd*(wallZ+.15),0xcfcdc6)
         }
+        // Timber town houses: posts, beams, the lattice front (koshi) and a first-floor
+        // railing as real relief (the texture alone read as paint).
+        if(isTimber){
+          const wood=0x3b2a1f,wl=L-.5,base=y0-.3,wallH=top-base
+          const n=Math.max(2,Math.round(2*wl/1.8))
+          for(const sd of [-1,1]){
+            for(let i=0;i<=n;i++)put(new T.BoxGeometry(.13,wallH,.08),-wl+2*wl*i/n,base+wallH/2,sd*(wallZ+.04),wood)
+            for(const yb of h>5?[y0+2.55,top-.2]:[top-.2])put(new T.BoxGeometry(2*wl+.1,.17,.1),0,yb,sd*(wallZ+.05),wood)
+          }
+          const m=Math.max(1,Math.round(2*wallZ/1.8))
+          for(const sx of [-1,1]){
+            for(let i=0;i<=m;i++)put(new T.BoxGeometry(.08,wallH,.13),sx*(wl+.04),base+wallH/2,-wallZ+2*wallZ*i/m,wood)
+            put(new T.BoxGeometry(.1,.17,2*wallZ+.1),sx*(wl+.05),top-.2,0,wood)
+          }
+          const front=hs(11)<.5?-1:1,kw=Math.min(2*wl-1,4+hs(12)*3),kx=(hs(13)-.5)*(2*wl-kw-.6)
+          for(let x=-kw/2;x<=kw/2;x+=.11)put(new T.BoxGeometry(.035,2.1,.05),kx+x,y0+.85,front*(wallZ+.12),0x4a3526)
+          for(const yy of [y0-.2,y0+1.9])put(new T.BoxGeometry(kw+.1,.08,.09),kx,yy,front*(wallZ+.12),wood)
+          if(h>5){
+            const bw=Math.min(2*wl-.8,3+hs(14)*2),by=y0+2.75+.15
+            put(new T.BoxGeometry(bw,.06,.07),0,by+.85,front*(wallZ+.32),wood)
+            put(new T.BoxGeometry(bw,.05,.06),0,by+.1,front*(wallZ+.32),wood)
+            for(let x=-bw/2;x<=bw/2;x+=.13)put(new T.BoxGeometry(.03,.75,.03),x,by+.47,front*(wallZ+.32),wood)
+          }
+        }
       }
     }else{
       // Flat roof: a slab and a parapet look (the wall top), grey.
       const fg=new T.ShapeGeometry(shape);fg.rotateX(-Math.PI/2);fg.translate(0,y0-.3+h+.01,0)
-      flat.push(paint(fg,kind===3111?0x6f7376:0x8a8a86,.2))
+      flat.push(paint(fg,kind===3111?0x4f5356:0x66645f,.2))   // weathered sheet and membrane: they read as pale blanks when light
     }
   }
   const group=new T.Group()

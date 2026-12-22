@@ -102,7 +102,7 @@ export function buildBuilding(g:T.Group,season:Season){
   const brown=mat(0x4d3526,{rough:.7})
   const frameM=mat(0x5a4636,{rough:.45,metal:.4})
   const glassM=mat(0x22303a,{rough:.06,metal:.5,emissive:0xffdcaa,glow:.55,lamp:true})
-  const roofGreen=winter?mat(SNOW,{rough:.95}):siding('#4f7a62',10,{roof:true})
+  const roofGreen=winter?mat(SNOW,{rough:.95}):siding('#56766a',10,{roof:true})
   const roofBrown=winter?mat(SNOW,{rough:.95}):siding('#4a3a31',10,{roof:true})
   const white=mat(0xf3f1ea,{rough:.6})
   const nk=namako()
