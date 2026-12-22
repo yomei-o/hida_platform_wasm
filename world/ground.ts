@@ -96,6 +96,11 @@ export function processPhoto(src:CanvasImageSource&{width:number,height:number},
       let r=L[d[o]],gg=L[d[o+1]],b=L[d[o+2]]
       const l=.2126*r+.7152*gg+.0722*b
       r=(l+(r-l)*1.15)*.86+.018;gg=(l+(gg-l)*1.15)*.86+.02;b=(l+(b-l)*1.15)*.86+.017
+      // Aerial photos are exposed bright: concrete lots and roofs came out as
+      // near-white sheets under the low sun. Pull the top end down to the
+      // albedo of weathered asphalt and concrete.
+      {const l2=.2126*r+.7152*gg+.0722*b
+       if(l2>.12){const k=(.12+(l2-.12)*.35)/l2;r*=k;gg*=k;b*=k}}
       const y=g.height(x,z)
       let s=(y-10)/30;s=s<0?0:s>1?1:s;s=s*s*(3-2*s)
       if(s>0){

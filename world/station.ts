@@ -1,7 +1,7 @@
 // The station in the track frame (local x = v across, local z = u along).
 // Positions from GSI / OSM (see frame.ts); looks from photos of the station.
 import * as T from 'three'
-import { recordFlipped, box, span, mat, concrete, canvasMat, siding, plaster, checker, random, walkedAsphalt, paintedSteel, FONT, type Season } from '../scene/kit'
+import { recordFlipped, box, span, mat, concrete, weeds, canvasMat, siding, plaster, checker, random, walkedAsphalt, paintedSteel, FONT, type Season } from '../scene/kit'
 import { buildBuilding } from '../scene/building'
 import { buildTrain } from '../scene/train'
 import { BLD as OLD_BLD } from '../scene/layout'
@@ -51,7 +51,7 @@ function platform(g:T.Group,v0:number,v1:number,u0:number,u1:number,edges:number
 function trough(g:T.Group,v:number,u0:number,u1:number){
   // Open above the trackbed: a dark wet channel between two low concrete
   // walls, crossed by covers every couple of metres (the ladder in the photo).
-  const c=concrete('#7c7871',false),water=mat(0x151a1a,{rough:.7})
+  const c=concrete('#7c7871',false),water=mat(0x16130f,{rough:.7})
   const L=u1-u0,m=(u0+u1)/2
   box(g,water,v,-.07,m,1.1,.04,L,{step:4})
   for(const s of [-1,1])box(g,c,v+s*.62,-.02,m,.16,.24,L,{tile:2,step:4})
@@ -311,7 +311,7 @@ export function buildStation(season:Season,withTrain=true){
     box(g,fm,P1.v0-.05,PLAT+1.1,(a+b)/2,.05,.05,b-a);for(let u=a;u<=b;u+=2)box(g,fm,P1.v0-.05,PLAT+.55,u,.05,1.1,.05)
   }
   // The grassy bank and its fence beyond track 3; poles along the line.
-  const grass=mat(0x4b6731,{rough:.95})
+  const grass=weeds(true)
   box(g,grass,T3+5.5,.25,0,5,.5,840,{tile:3,step:4})
   for(let u=-400;u<=400;u+=3)box(g,fm,T3+3.2,.8,u,.05,1.2,.05)
   box(g,fm,T3+3.2,1.35,0,.05,.05,800)

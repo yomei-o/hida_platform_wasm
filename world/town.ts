@@ -84,7 +84,7 @@ export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:
   const walls:T.BufferGeometry[]=[],timber:T.BufferGeometry[]=[],roofs:T.BufferGeometry[]=[],flat:T.BufferGeometry[]=[]
   const col=new T.Color()
   const paint=(g:T.BufferGeometry,hex:number,jit:number)=>{
-    col.setHex(hex).multiplyScalar(1-jit/2+r()*jit)
+    col.setHex(hex);if(jit>0)col.multiplyScalar(1-jit/2+r()*jit)   // jit 0: no draw from r()
     const n=g.attributes.position.count,a=new Float32Array(n*3)
     for(let i=0;i<n;i++){a[i*3]=col.r;a[i*3+1]=col.g;a[i*3+2]=col.b}
     g.setAttribute('color',new T.BufferAttribute(a,3))
@@ -148,6 +148,16 @@ export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:
       eave.deleteAttribute('uv');eave.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(eave.attributes.position.count*2),2))
       const rc=ROOFS[Math.floor(r()*ROOFS.length)]
       roofs.push(paint(rg,rc,.15));roofs.push(paint(eave,0x5a524a,.1))
+      // Two-storey houses: a pent roof (hisashi) around the first floor,
+      // 0.7 m deep. Under a low sun it draws a shadow line across the front,
+      // which is most of what makes a Furukawa street read in depth.
+      // (Chosen by position, not r(), so every other building stays as it was.)
+      if(h>5&&Math.abs(Math.sin(rect.cx*12.9898+rect.cz*78.233)*43758.5453)%1<.8){
+        const a=rect.hw+.7,d=rect.hd+.7,yh=y0-.3+2.95
+        const pent=new T.BoxGeometry(2*a,.09,2*d);pent.rotateY(-rect.a);pent.translate(rect.cx,yh,rect.cz)
+        pent.deleteAttribute('uv');pent.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(pent.attributes.position.count*2),2))
+        roofs.push(paint(pent,rc,0))
+      }
     }else{
       // Flat roof: a slab and a parapet look (the wall top), grey.
       const fg=new T.ShapeGeometry(shape);fg.rotateX(-Math.PI/2);fg.translate(0,y0-.3+h+.01,0)
