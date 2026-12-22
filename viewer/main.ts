@@ -74,16 +74,16 @@ async function main(){
   const scene=new T.Scene()
   const sky=skyTexture(skyB)
   // Turn the panorama so its sun stands in the south-west (bearing 235).
-  // (The panorama's sun is 48 deg up; the light comes lower, 30 deg, as in WASM.)
-  const SUN_U=.5952,SUN_EL=30*Math.PI/180
+  // (The panorama's sun is 48 deg up; the light comes lower, 24 deg, as in WASM.)
+  const SUN_U=.5952,SUN_EL=24*Math.PI/180
   const srcAz=(SUN_U-.5)*Math.PI*2
-  const want=Math.atan2(.574,-.819)           // azimuth of the wanted sun direction (x,z)
+  const want=Math.atan2(.524,-.748)           // azimuth of the wanted sun direction (x,z)
   const rot=srcAz-want
   scene.background=skyTexture(skyB,1.35,.5,SUN_U,SUN_EL);scene.environment=sky
   scene.backgroundRotation.set(0,rot,0);scene.environmentRotation.set(0,rot,0)
-  scene.backgroundIntensity=1.4;scene.environmentIntensity=.75
+  scene.backgroundIntensity=1.4;scene.environmentIntensity=.62
   const sunDir=new T.Vector3(Math.cos(want)*Math.cos(SUN_EL),Math.sin(SUN_EL),Math.sin(want)*Math.cos(SUN_EL))
-  const sun=new T.DirectionalLight(0xffe6c8,3.4)
+  const sun=new T.DirectionalLight(0xffdab4,3.5)
   sun.castShadow=params.get('shadow')!=='0'
   sun.shadow.mapSize.set(4096,4096)
   const S=140

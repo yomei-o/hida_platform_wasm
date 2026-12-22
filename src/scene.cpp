@@ -297,9 +297,9 @@ static void setupEra(Era& e) {
     // (bearing 235), raking across the yard from behind the camera's right,
     // so walls, roofs and the slopes are modelled by light and shade (the
     // same direction the WebGL viewer turns its sky to; bake/gi.mjs too).
-    e.sun=normalize({-.709f,.5f,.497f});e.sunPower={10.2f,9.0f,7.4f};
+    e.sun=normalize({-.748f,.407f,.524f});e.sunPower={10.8f,8.9f,6.6f};
     // Matched to the WebGL viewer (ACES, sky light from the same panorama).
-    e.fog={.58f,.68f,.84f};e.fogDensity=.0003f;e.exposure=.95f;e.grade=0;e.skyGain=1.45f;
+    e.fog={.58f,.68f,.84f};e.fogDensity=.0003f;e.exposure=.95f;e.grade=0;e.skyGain=1.2f;
     // The backdrop as bright as the light it gives (skyGain), and bluer: in
     // the photo the sky is a clear pale blue, brighter than the white walls.
     e.skyView=1.45f;e.skySat=1.35f;e.skyPolar=.5f;e.cloudContrast=.8f;
@@ -498,7 +498,7 @@ void finishScene(Scene& s) {
   for(int i=0;i<(int)s.eras.size();i++)if(i!=s.trainEra)lit.push_back(i);
   parallelFor((int)lit.size(),[&](int k){
     Era& e=s.eras[lit[k]];
-    int res=s.walkways.empty()?3072:2048;
+    int res=s.walkways.empty()?3072:4096;   // ~6 cm texels: poles and railings cast shadows
     renderDepth(s,lit[k],e.sun,sunLo,sunHi,res,res,e.shadow,true);
   });
   lap("sun shadows");
