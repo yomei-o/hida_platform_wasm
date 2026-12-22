@@ -132,7 +132,17 @@ inline float vnoise(float x,float y){
 inline float canopyShade(float x,float z,float sx,float sz,float r,float g,float b,float footM){
   float wg=std::clamp((g-std::max(r,b))/(g+1e-4f)*3,0.f,1.f)*std::clamp((.25f-(r*.2126f+g*.7152f+b*.0722f))/.1f,0.f,1.f);
   float amp=wg*std::clamp(1-(footM-1.2f)/2.5f,0.f,1.f);
-  if(amp<=0)return 1;
+  // Everything else on the photo near the camera (yards, lots, verges, which the 0.6 m texels
+  // smear): patches of a few metres and a fine grain of gravel and grit.
+  float g2=(1-wg)*std::clamp(1-(footM-.04f)/.5f,0.f,1.f);
+  float gk=1;
+  if(g2>0){
+    float m=vnoise(x*.35f+3,z*.35f+9)*.6f+vnoise(x*1.1f,z*1.1f)*.4f;
+    float fine=vnoise(x*7.f,z*7.f)*.55f+vnoise(x*19.f+5,z*19.f)*.45f;
+    float fa=std::clamp(1-(footM-.02f)/.12f,0.f,1.f);
+    gk=1+((m-.5f)*.45f+(fine-.5f)*.55f*fa)*g2;
+  }
+  if(amp<=0)return gk;
   float n=.65f*vnoise(x*.22f,z*.22f)+.35f*vnoise(x*.09f+17,z*.09f+5);
   float lit=vnoise((x+sx*1.6f)*.22f,(z+sz*1.6f)*.22f)-vnoise(x*.22f,z*.22f);
   float t=std::clamp((n-.2f)/.6f,0.f,1.f);t=t*t*(3-2*t);

@@ -151,6 +151,14 @@ function photoMaterial(c:HTMLCanvasElement,name:string){
         float wg=clamp((c.g-max(c.r,c.b))/(c.g+1e-4)*3.,0.,1.)*clamp((.25-dot(c,vec3(.2126,.7152,.0722)))/.1,0.,1.);
         float footM=length(vViewPosition)*.00055;   // ~ the start view (31 deg, 1000 px)
         float amp=wg*clamp(1.-(footM-1.2)/2.5,0.,1.);
+        float g2=(1.-wg)*clamp(1.-(footM-.04)/.5,0.,1.);
+        if(g2>0.){   // yards, lots, verges: patches and a fine grit (as render.cpp)
+          vec2 p=vCanW.xz;
+          float m=vnoise(p*.35+vec2(3,9))*.6+vnoise(p*1.1)*.4;
+          float fine=vnoise(p*7.)*.55+vnoise(p*19.+vec2(5,0))*.45;
+          float fa=clamp(1.-(footM-.02)/.12,0.,1.);
+          diffuseColor.rgb*=1.+((m-.5)*.45+(fine-.5)*.55*fa)*g2;
+        }
         if(amp>0.){
           vec2 p=vCanW.xz;
           float n0=vnoise(p*.22);
