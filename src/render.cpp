@@ -38,6 +38,7 @@ bool g_nospec=getenv("TP_NOSPEC")!=nullptr;
 float g_lut[256];
 struct LutInit{LutInit(){for(int i=0;i<256;i++){float c=i/255.f;g_lut[i]=c<=.04045f?c/12.92f:std::pow((c+.055f)/1.055f,2.4f);}}} g_lutInit;
 float g_lin[256];
+bool g_noweather=getenv("NOWEATHER")!=nullptr;
 struct LinInit{LinInit(){for(int i=0;i<256;i++)g_lin[i]=i/255.f;}} g_linInit;
 
 inline float fastLog2(float x) {
@@ -96,6 +97,7 @@ struct DrawCtx {
   float texelM;          // one shadow texel in metres
   uint8_t dynamic;       // moving object (the train): no history reuse
   bool canopy=false;     // forest crowns on the aerial photo
+  bool weather=false;    // grime and streaks of age (weatherK)
   float pixM=0;          // one pixel's footprint in metres, per metre of depth
   // Per-pixel reflections for smooth surfaces (glass, metal, paint): the sky
   // seen in the mirror direction and the sun's highlight (GGX), as in
@@ -148,6 +150,18 @@ inline float canopyShade(float x,float z,float sx,float sz,float r,float g,float
   float t=std::clamp((n-.2f)/.6f,0.f,1.f);t=t*t*(3-2*t);
   float f=.4f+1.2f*t+lit*.9f;
   return 1+(std::max(.15f,f)-1)*amp;
+}
+
+// Age on every built surface (world/gi.ts does the same in GLSL): grime blotches of a metre or
+// two and smaller, and on walls rain streaks running down; darker and a little browner.
+inline float weatherK(float x,float y,float z,Vec3 n){
+  float vert=1-std::fabs(n.y);
+  float a=std::fabs(n.x)>std::fabs(n.z)?z:x;
+  float px=vert>.5f?a:x,py=vert>.5f?y:z;
+  float g=vnoise(px*.7f,py*.7f)*.6f+vnoise(px*2.3f+17,py*2.3f+3)*.4f;
+  float k=.94f-.4f*sstepR(.45f,.85f,g);
+  if(vert>.5f){float st=vnoise(a*3.5f,y*.35f+5);k*=1-.34f*sstepR(.5f,.9f,st)*vert;}
+  return k;
 }
 
 inline float shadowTap(const Shadow& s,float lx,float ly,float z) {
@@ -216,6 +230,7 @@ void rasterTri(DrawCtx& c,const SV& v0,const SV& v1,const SV& v2) {
   float tw=tex?(float)tex->w:0,th=tex?(float)tex->h:0;
   bool hasEm=c.emissive.x>0||c.emissive.y>0||c.emissive.z>0;
   const Vec3 triN=c.spec?octDecode(v0.v->nrm):Vec3();
+  const Vec3 wN=c.weather?octDecode(v0.v->nrm):Vec3();
   float fd2=c.fogDensity*c.fogDensity;
   float* depth=f.depth.data();
   long long tested=0,shaded=0;
@@ -267,6 +282,11 @@ void rasterTri(DrawCtx& c,const SV& v0,const SV& v1,const SV& v2) {
         else if(etex){Sample e=sampleTex(*etex,u,v,lod);er=e.r;eg=e.g;eb=e.b;}
       }
       if(c.cutout&&al<c.alphaTest)continue;
+      if(c.weather){
+        float k=weatherK(a[A_WX]*w,a[A_WY]*w,a[A_WZ]*w,wN);
+        float t=std::min(1.f,(1-k)*2.2f);
+        r*=k;g*=k*(1-.07f*t);b*=k*(1-.18f*t);
+      }
       if(c.canopy){
         float k=canopyShade(a[A_WX]*w,a[A_WZ]*w,c.era->sun.x,c.era->sun.z,r,g,b,w*c.pixM);
         r*=k;g*=k;b*=k;
@@ -460,6 +480,7 @@ void drawBand(const View& V,Frame& f,int y0,int y1,DrawStats& st,long long* coun
     }
     c.canopy=m.canopy;c.era=&e;c.pixM=2/(V.fy*H);
     c.dynamic=(it.off.x!=0||it.off.y!=0||it.off.z!=0)?1:0;
+    c.weather=!m.organic&&!m.canopy&&!m.indoor&&!c.basic&&!c.blend&&!c.dynamic&&m.emissive.x+m.emissive.y+m.emissive.z<=0&&!g_noweather;
     c.y0=y0;c.y1=y1;c.tileDirty=dirty.data();c.tilesW=tilesW;c.counters=counters;
     bool cullBack=!(m.flags&M_DOUBLE);
     size_t nv=cl.v.size();

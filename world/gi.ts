@@ -48,6 +48,7 @@ export function applyGI(root:T.Object3D,gi:GI,scale:number){
     if(!(m instanceof T.MeshStandardMaterial)||done.has(m))return
     done.add(m)
     const prev=m.onBeforeCompile,pk=m.customProgramCacheKey()
+    const ud=m.userData,weather=!(ud.organic||ud.canopy||ud.indoor||ud.lamp)&&!m.transparent&&m.emissive.r+m.emissive.g+m.emissive.b<=0
     m.onBeforeCompile=(s,r)=>{
       prev?.call(m,s,r)
       Object.assign(s.uniforms,uniforms)
@@ -61,7 +62,22 @@ export function applyGI(root:T.Object3D,gi:GI,scale:number){
       s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
         varying vec3 vGiWorld;
         uniform highp sampler3D giTex0,giTex1,giTex2,giTex3,giTex4,giTex5;
-        uniform vec3 giOrigin,giPitch,giCount;uniform vec4 giAxes;uniform float giScale;`)
+        uniform vec3 giOrigin,giPitch,giCount;uniform vec4 giAxes;uniform float giScale;
+        ${weather?`
+        float wvh(ivec2 p){uint h=uint(p.x)*1597334677u^uint(p.y)*3812015801u;h^=h>>16;h*=2246822519u;h^=h>>13;return float(h&65535u)/65535.;}
+        float wvn(vec2 x){vec2 i=floor(x),f=x-i;f=f*f*(3.-2.*f);ivec2 k=ivec2(i);
+          float a=wvh(k),b=wvh(k+ivec2(1,0)),c=wvh(k+ivec2(0,1)),d=wvh(k+ivec2(1,1));return a+(b-a)*f.x+(c-a)*f.y+(a-b-c+d)*f.x*f.y;}`:''}`)
+      .replace('#include <map_fragment>',weather?`#include <map_fragment>
+        { // age: grime blotches and rain streaks (src/render.cpp weatherK)
+          vec3 n=normalize(cross(dFdx(vGiWorld),dFdy(vGiWorld)));
+          float vert=1.-abs(n.y),a=abs(n.x)>abs(n.z)?vGiWorld.z:vGiWorld.x;
+          vec2 p=vert>.5?vec2(a,vGiWorld.y):vGiWorld.xz;
+          float g=wvn(p*.7)*.6+wvn(p*2.3+vec2(17,3))*.4;
+          float k=.94-.4*smoothstep(.45,.85,g);
+          if(vert>.5){float st=wvn(vec2(a*3.5,vGiWorld.y*.35+5.));k*=1.-.34*smoothstep(.5,.9,st)*vert;}
+          float t=min(1.,(1.-k)*2.2);
+          diffuseColor.rgb*=k*vec3(1.,1.-.07*t,1.-.18*t);
+        }`:'#include <map_fragment>')
       .replace('#include <lights_fragment_maps>',`#include <lights_fragment_maps>
         {
           vec3 nw=normalize(inverseTransformDirection(geometryNormal,viewMatrix));
@@ -87,7 +103,7 @@ export function applyGI(root:T.Object3D,gi:GI,scale:number){
           }
         }`)
     }
-    m.customProgramCacheKey=()=>'gi'+pk
+    m.customProgramCacheKey=()=>'gi'+(weather?'w':'')+pk
     m.needsUpdate=true
   })
   return done.size
