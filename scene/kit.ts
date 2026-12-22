@@ -153,7 +153,7 @@ export function plaster(tone='#ece6d6',o:{indoor?:boolean}={}){
     const r=random(11)
     for(let i=0;i<14;i++){c.fillStyle=`rgba(90,80,60,${.02+r()*.03})`;c.beginPath();c.ellipse(r()*w,r()*h,8+r()*30,6+r()*20,r()*3,0,7);c.fill()}
     speckle(c,w,h,1500,.06,3)
-    if(!o.indoor)paintPatina(c,w,h,{streaks:.35,seed:41})
+    if(!o.indoor)paintPatina(c,w,h,{streaks:.6,stains:.5,seed:41})
   },{repeat:true,rough:.92,indoor:o.indoor}))
 }
 // Namako-kabe: black tiles set on the diagonal with raised white joints.
@@ -210,7 +210,9 @@ export function paving(){
     }
     speckle(c,w,h,6000,.08,6)
     // Light granite bands, thin, on a 4 m grid.
-    c.fillStyle='#bdb8ae';c.fillRect(0,0,w,s*.45);c.fillRect(0,0,s*.45,h)
+    c.fillStyle='#a49e93';c.fillRect(0,0,w,s*.3);c.fillRect(0,0,s*.3,h)
+    // Worn in: tyre and foot grime, damp patches, gum.
+    paintPatina(c,w,h,{stains:1.2,gum:.6,cracks:.3,seed:57})
   },{repeat:true,rough:.8}))
 }
 // Unkempt ground: gravel and earth with clumps of weeds (or plain grass).

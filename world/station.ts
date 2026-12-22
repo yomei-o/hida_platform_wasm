@@ -39,7 +39,7 @@ function platform(g:T.Group,v0:number,v1:number,u0:number,u1:number,edges:number
   const lip=.1
   const a=edges.includes(v0)?v0-lip:v0,b=edges.includes(v1)?v1+lip:v1
   box(g,top,(a+b)/2,PLAT-.05,(u0+u1)/2,b-a,.1,u1-u0,{tile:2,step:1.6})
-  const white=mat(0xe9e7e1,{rough:.6}),yellow=mat(0xe3b423,{rough:.55})
+  const white=mat(0xd9d6cd,{rough:.85}),yellow=mat(0xd9ad25,{rough:.8})   // worn paint: no glare
   for(const e of edges){
     const s=e===v0?1:-1,ex=e===v0?a:b
     box(g,white,ex+s*.12,PLAT+.004,(u0+u1)/2,.24,.01,u1-u0,{step:4})

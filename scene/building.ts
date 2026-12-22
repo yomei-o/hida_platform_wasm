@@ -5,7 +5,7 @@
 // a brown pent roof over the ground-floor windows, a low annex to the south
 // with the station's name board on its roof, and the paved forecourt.
 import * as T from 'three'
-import { box, span, ground, mat, canvasMat, floor, block, plaster, namako, siding, paving, hipRoof, archWall,
+import { box, span, ground, mat, canvasMat, floor, block, plaster, namako, siding, paving, hipRoof, archWall, concrete, random,
   FONT, type Season } from './kit'
 import { PLAT, TOWN, BLD, P1 } from './layout'
 
@@ -34,9 +34,11 @@ function windowAt(g:T.Group,alongZ:boolean,at:number,s:number,a:number,b:number,
   const put=(off:number,ww:number,hh:number,dd:number,m:T.Material,dy=0)=>{
     if(alongZ)box(g,m,at+s*off,yc+dy,c,dd,hh,ww);else box(g,m,c,yc+dy,at+s*off,ww,hh,dd)
   }
-  put(-.02,w,h,.02,glassM)
-  put(.0,w+.1,.07,.08,frameM,h/2);put(.0,w+.1,.07,.08,frameM,-h/2)
-  const side=(d:number)=>{if(alongZ)box(g,frameM,at,yc,c+d,.08,h,.06);else box(g,frameM,c+d,yc,at,.06,h,.08)}
+  // Set back 0.15 m in the wall: the reveal and the sill throw a shadow
+  // line under a low sun, so the walls are not flat paint.
+  put(-.16,w,h,.02,glassM)
+  put(-.13,w+.1,.07,.08,frameM,h/2);put(-.13,w+.1,.07,.08,frameM,-h/2)
+  const side=(d:number)=>{if(alongZ)box(g,frameM,at-s*.13,yc,c+d,.08,h,.06);else box(g,frameM,c+d,yc,at-s*.13,.06,h,.08)}
   side(-w/2);side(w/2);side(0)
   put(.06,w+.2,.06,.14,frameM,-h/2-.04)   // sill
 }
@@ -255,10 +257,30 @@ export function buildBuilding(g:T.Group,season:Season){
   box(g,mat(0x9eb4bf,{opacity:.3,rough:.05}),bx,TOWN+1.1,bz,.92,2.1,.92)
   box(g,mat(0x3a8a4a,{rough:.5}),bx,TOWN+1.1,bz,.25,.4,.2)
   block(bx-.55,bz-.55,bx+.55,bz+.55,TOWN-.1,TOWN+.1)
-  // Planter with clipped hedge and a pine.
-  const pl=mat(0x9a958c,{rough:.9})
-  span(g,pl,26,TOWN,-3.2,36,TOWN+.45,3.2,2)
-  box(g,mat(winter?0xe8edf2:0x3f5f30,{rough:.95,organic:true}),31,TOWN+.7,0,9.6,.5,6.0,{step:1})
+  // The forecourt itself: pavers (it was the blurred aerial photo).
+  ground(g,winter?mat(0xe9edf2,{rough:.9}):paving(),23.4,-27.5,51,30.5,TOWN+.012,4,2)
+  // Planter: a low curb of grey granite, dark soil, and clipped azaleas as
+  // separate rounded mounds of two greens (the solid green box read as a
+  // painted slab), with a few garden stones.
+  const curb=concrete('#8f8a80',false)
+  span(g,curb,26,TOWN,-3.2,36,TOWN+.42,-2.9,1);span(g,curb,26,TOWN,2.9,36,TOWN+.42,3.2,1)
+  span(g,curb,26,TOWN,-2.9,26.3,TOWN+.42,2.9,1);span(g,curb,35.7,TOWN,-2.9,36,TOWN+.42,2.9,1)
+  box(g,winter?mat(SNOW,{rough:.95}):mat(0x3b2e24,{rough:1}),31,TOWN+.36,0,9.4,.04,5.8,{step:1})
+  {
+    const rr=random(77)
+    const greens=[mat(winter?0xdfe6ec:0x22361c,{rough:.95,organic:true}),mat(winter?0xe8edf2:0x324a24,{rough:.95,organic:true})]
+    for(let i=0;i<26;i++){
+      const x=26.9+rr()*8.2,z=-2.3+rr()*4.6
+      if(Math.hypot(x-30.4,z-.4)<1.1)continue   // the pine's foot
+      const rad=.45+rr()*.45
+      const m=new T.Mesh(new T.SphereGeometry(rad,9,6),greens[i%2])
+      m.position.set(x,TOWN+.38+rad*.25,z);m.scale.set(1,.62+rr()*.2,1);g.add(m)
+    }
+    const stoneM=concrete('#7d776d',false)
+    for(const [x,z,r] of [[27.6,1.9,.35],[34.4,-1.8,.42],[32.2,2.2,.28]]){
+      const st=new T.Mesh(new T.DodecahedronGeometry(r,0),stoneM);st.position.set(x,TOWN+.4,z);st.scale.set(1.3,.6,1);g.add(st)
+    }
+  }
   const trunk=mat(0x6b4b3a,{rough:.9})
   const tr=(a:T.Vector3Like,b:T.Vector3Like,r:number)=>{
     const v=new T.Vector3(b.x-a.x,b.y-a.y,b.z-a.z)
@@ -268,10 +290,14 @@ export function buildBuilding(g:T.Group,season:Season){
   }
   const base={x:30.5,y:TOWN+.4,z:.5},top={x:29.6,y:TOWN+9,z:-.3}
   tr(base,{x:30.1,y:TOWN+4.5,z:.2},.22);tr({x:30.1,y:TOWN+4.5,z:.2},top,.16)
-  const needles=mat(winter?0x3c4b3a:0x2e4a2c,{rough:.95,organic:true})
+  const needles=mat(winter?0x3c4b3a:0x2e4a2c,{rough:.95,organic:true}),needles2=mat(winter?0x34423a:0x243d22,{rough:.95,organic:true})
   for(const [x,y,z,r] of [[29.2,TOWN+5.6,-1.6,1.4],[31.3,TOWN+6.4,1.4,1.3],[29.0,TOWN+7.6,.9,1.2],[30.6,TOWN+8.4,-1.0,1.0],[29.7,TOWN+9.2,-.2,.9]]){
     tr({x:30.0,y:y-.6,z:0},{x,y,z},.07)
-    const c=new T.Mesh(new T.SphereGeometry(r,8,5),needles);c.position.set(x,y,z);c.scale.set(1,.36,1);g.add(c)
+    // Each pad is a cluster of tufts, not one smooth lens.
+    for(let k=0;k<5;k++){
+      const a=k*1.3+x,rr=r*(k?.55:.8),ox=k?Math.cos(a)*r*.55:0,oz=k?Math.sin(a)*r*.55:0
+      const c=new T.Mesh(new T.SphereGeometry(rr,8,5),k%2?needles:needles2);c.position.set(x+ox,y+(k?-.05:.08),z+oz);c.scale.set(1,.42,1);g.add(c)
+    }
     if(winter){const s=new T.Mesh(new T.SphereGeometry(r*.85,8,4),mat(SNOW,{rough:.95}));s.position.set(x,y+.18,z);s.scale.set(1,.22,1);g.add(s)}
   }
   block(26,-3.2,36,3.2,TOWN-.1,TOWN+.1)
