@@ -86,6 +86,17 @@ int main(int argc,char** argv) {
   f.frameNo=0;
   tp::tonemap(scene,ei,f);
   if(getenv("SNOWFALL"))tp::snowfall(scene,ei,f,(float)atof(getenv("SNOWFALL")),scene.eras[ei].snowfall);
+  if(getenv("FRAMES")){
+    // FRAMES=n: n more frames as the page draws them (TAA jitter, grain), out_0.png .. out_<n-1>.png,
+    // to look for flicker between frames.
+    int n=atoi(getenv("FRAMES"));std::string base=argv[3];base=base.substr(0,base.rfind('.'));
+    for(int k=0;k<n;k++){
+      tp::render(scene,ei,cam,f,dz,dz>-400&&dz<400);tp::tonemap(scene,ei,f);
+      std::vector<uint8_t> px((size_t)W*H*3);
+      for(size_t i=0;i<(size_t)W*H;i++){px[i*3]=f.rgba[i]&255;px[i*3+1]=(f.rgba[i]>>8)&255;px[i*3+2]=(f.rgba[i]>>16)&255;}
+      stbi_write_png((base+"_"+std::to_string(k)+".png").c_str(),W,H,3,px.data(),W*3);
+    }
+  }
   printf("render %.1f ms: %d clusters (%d occluded), %lld vertices, %d triangles, %lld px shaded\n",
     st.ms,st.clusters,st.occluded,st.vertices,st.triangles,st.pixels);
   std::vector<uint8_t> px((size_t)W*H*3);
