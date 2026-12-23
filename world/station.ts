@@ -37,6 +37,13 @@ function track(g:T.Group,v:number,u0:number,u1:number){
   for(let i=0;i<n;i++){m.makeTranslation(v,-.04,u0+.3+i*.6);sl.setMatrixAt(i,m)}
   sl.receiveShadow=true
   g.add(sl)
+  if(SEASON==='winter'){
+    // Snow fills the trackbed to a hand below the rail heads: the sleepers and clips vanish and
+    // only the two steel lines show (the photos from the footbridge after a snowfall).
+    const sn=mat(0xe9edf2,{rough:.95})
+    box(g,sn,v,.06,c,.93,.1,L,{step:4})
+    for(const s of [-1,1])box(g,sn,v+s*1.12,.045,c,1.05,.13,L,{step:4})
+  }
 }
 
 function platform(g:T.Group,v0:number,v1:number,u0:number,u1:number,edges:number[]){
@@ -316,18 +323,26 @@ function snowBanks(g:T.Group){
   const bank=(v:number,u0:number,u1:number,y:number,w:number,h:number,seed:number)=>{
     // section: a broad foot, flat shovelled faces, a ragged crest; height 0.3-1.2 m, wandering
     const PX=[-1,-.82,-.5,-.15,.2,.55,.85,1],PY=[0,.45,.85,1,.95,.75,.35,0]
+    const PF=[0,.62,.93,1,1,.95,.6,0]   // a flat-topped, shovelled section
     const NU=Math.max(2,Math.round((u1-u0)/.3)),NA=PX.length-1
     const pos:number[]=[],col:number[]=[],idx:number[]=[]
     for(let i=0;i<=NU;i++){
       const u=u0+(u1-u0)*i/NU
-      let hh=h*(.35+.9*vn(u*.18,seed)+.35*(vn(u*.7,seed+3)-.5))
+      // thin runs a hand high, knee-high stretches and the odd heap where a cart was emptied
+      // (on the ground beside the tracks the ploughed ridge never drops below a third)
+      let hh=h*(y>0?.1:.4)+h*(y>0?1.35:.9)*vn(u*.13,seed)**2+h*(.35*(vn(u*.37,seed+3)-.5)+.18*(vn(u*1.4,seed+23)-.5))
+      const heap=vn(u*.06,seed+21);hh*=1+6*Math.max(0,heap-.55)**1.5
+      {const e=Math.min(u-u0,u1-u)/1.6;if(e<1)hh*=.25+.75*e*e*(3-2*e)}   // ends slumped, not sawn off
       const cut=vn(u*.22,seed+9);if(cut>.8)hh*=Math.max(.05,1-(cut-.8)*12)   // shovel cuts and gaps
-      const ww=w*(.7+.6*vn(u*.25,seed+5)),off=(vn(u*.15,seed+7)-.5)*w*.5
+      hh=Math.max(.04,hh)
+      const ww=w*(.6+.5*vn(u*.25,seed+5))*(.65+.45*Math.min(2,hh/h)),off=(vn(u*.15,seed+7)-.5)*w*.5
       const lean=(vn(u*.4,seed+13)-.5)*.5                                      // collapsed to one side
+      const flat=vn(u*.2,seed+19)
       for(let j=0;j<=NA;j++){
         const jit=j>0&&j<NA?(vn(u*2.3+j*3.1,seed+11)-.5)*.35:0
-        pos.push(v+off+(PX[j]+lean*PY[j]+jit*.4)*ww,y+PY[j]*hh*(1+jit)-.02,u)
-        const c=.55+.42*Math.min(1,PY[j]*1.4)*(.85+.3*vn(u*1.1+j,seed+17))
+        const py=PY[j]+(PF[j]-PY[j])*flat
+        pos.push(v+off+(PX[j]+lean*py+jit*.4)*ww,y+py*hh*(1+jit)-.02,u)
+        const c=.55+.42*Math.min(1,py*1.4)*(.85+.3*vn(u*1.1+j,seed+17))
         col.push(c*.97,c*.975,c)
       }
     }
@@ -335,10 +350,11 @@ function snowBanks(g:T.Group){
     const gi=new T.BufferGeometry()
     gi.setAttribute('position',new T.Float32BufferAttribute(pos,3));gi.setAttribute('color',new T.Float32BufferAttribute(col,3))
     gi.setIndex(idx);gi.computeVertexNormals();geos.push(gi)   // smooth normals: rounded, not faceted
-    // thrown chunks and blocks on the crest and at the foot
-    for(let u=u0;u<u1;u+=.5+r()*1.6){
-      const sz=.08+r()*.24,onTop=r()<.5,gb=at(block,v+(r()-.5)*w*(onTop?.8:2.4),y+(onTop?h*.7:sz*.35),u,sz*(.8+r()*.6),sz*(.5+r()*.5),sz*(.8+r()*.6),r()*3,(r()-.5)*.8,(r()-.5)*.8)
-      const n=gb.attributes.position.count,cc=new Float32Array(n*3),cv=.75+r()*.2
+    // a few thrown chunks at the foot, half sunk into the trodden snow (none perched on the crest)
+    for(let u=u0;u<u1;u+=1.5+r()*3.5){
+      const sz=.1+r()*.2,side=r()<.5?-1:1
+      const gb=at(block,v+side*w*(.95+r()*.5),y-sz*.18,u,sz*(.9+r()*.7),sz*(.35+r()*.25),sz*(.9+r()*.7),r()*3,(r()-.5)*.3,(r()-.5)*.3)
+      const n=gb.attributes.position.count,cc=new Float32Array(n*3),cv=.72+r()*.18
       for(let i=0;i<n;i++){cc[i*3]=cv*.97;cc[i*3+1]=cv*.98;cc[i*3+2]=cv}
       gb.setAttribute('color',new T.BufferAttribute(cc,3));if(gb.index){const ni=gb.toNonIndexed();geos.push(ni)}else geos.push(gb)
     }
