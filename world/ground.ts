@@ -132,8 +132,15 @@ export function processPhoto(src:CanvasImageSource&{width:number,height:number},
         if(winter){
           // Snow on the woods: broadleaf (bare) woods and clearings go white-grey, the dark
           // cedar and cypress stands show through, the crowns speckle it.
-          let sf=.42+.4*brd-.9*ced-.8*(cr-.5)-.4*Math.max(0,gu);sf=sf<0?0:sf>.9?.9:sf
-          f[0]+=(.5-f[0])*sf;f[1]+=(.52-f[1])*sf;f[2]+=(.56-f[2])*sf
+          // Photos of Furukawa after a snowfall: the wooded slopes stay dark (snow sits on the
+          // branches and the floor under them, but the crowns hide it); only bare woods, clearings
+          // and the high ridges go grey-white.
+          let hi=(y-260)/380;hi=hi<0?0:hi>1?1:hi
+          let sf=.03+.25*brd-.5*ced-.5*(cr-.5)-.3*Math.max(0,gu)+.3*hi;sf=sf<0?0:sf>.75?.75:sf
+          // snow caught on single crowns: white flecks texel by texel; the greens go grey under it
+          sf+=.3*Math.max(0,hsh(i*.37+1.3,j*.53+.7)-.55)*(1-.6*ced);sf=sf>.75?.75:sf
+          {const fl=.2126*f[0]+.7152*f[1]+.0722*f[2];for(let q=0;q<3;q++)f[q]+=(fl*[.95,1,1.12][q]-f[q])*.45}
+          f[0]+=(.42-f[0])*sf;f[1]+=(.44-f[1])*sf;f[2]+=(.48-f[2])*sf
         }
         r+=(f[0]-r)*s;gg+=(f[1]-gg)*s;b+=(f[2]-b)*s
       }
