@@ -237,7 +237,7 @@ function car(g:T.Group,z0:number,cabFront:boolean,cabRear:boolean,index:number){
     const p=face.geometry.attributes.position,uv=face.geometry.attributes.uv
     for(let i=0;i<p.count;i++)uv.setXY(i,p.getX(i)/2.94+.5,(p.getY(i)-.95)/2.75)
     face.position.z=z;if(dir<0)face.rotation.y=Math.PI
-    if(dir<0){for(let i=0;i<p.count;i++)uv.setX(i,1-uv.getX(i))}
+    // (the face turned round for the front end already reads left to right from outside)
     g.add(face)
     if(cab){
       const lens=mat(0xfff8e8,{emissive:0xfff3d8,glow:5}),tail=mat(0x5a0d0d,{emissive:0xff2a14,glow:3})
