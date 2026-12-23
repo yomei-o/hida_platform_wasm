@@ -112,6 +112,7 @@ export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:
     return g
   }
   let count=0
+  const placed:[number,number,number][]=[]
   for(const b of data.buildings){
     const ring=b.g[0]
     if(!ring||ring.length<4)continue
@@ -133,7 +134,11 @@ export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:
     // Footprints in the map data overlap (a building drawn twice, a part inside its whole): their
     // walls then lie in one plane and fought for the pixel, flickering in a grid from frame to
     // frame. Pull each building's walls in by its own 1-4 cm (by position), so one always wins.
-    const kIn=.01+.03*(Math.abs(Math.sin(cx*12.7+cz*4.3)*9631.7)%1),sIn=1-kIn/(Math.sqrt(area)/2)
+    // (A footprint drawn twice has the same centre: set it 3 cm further in than the one before.)
+    let kIn=.01+.03*(Math.abs(Math.sin(cx*12.7+cz*4.3)*9631.7)%1)
+    for(const o of placed)if(Math.abs(o[0]-cx)<1.5&&Math.abs(o[1]-cz)<1.5)kIn=Math.max(kIn,o[2]+.03)
+    placed.push([cx,cz,kIn])
+    const sIn=1-kIn/(Math.sqrt(area)/2)
     const wp=pts.map(p=>[cx+(p[0]-cx)*sIn,cz+(p[1]-cz)*sIn])
     // ExtrudeGeometry works in x/y; map (x, z) -> (x, -z) and turn it upright.
     shape.moveTo(wp[0][0],-wp[0][1]);for(const p of wp.slice(1))shape.lineTo(p[0],-p[1])
