@@ -7,7 +7,7 @@
 // along the car; windows, doors, stripes and lettering are painted on canvas
 // textures, so the shape stays light for the software renderer.
 import * as T from 'three'
-import { mat, canvasMat, paintPatina, FONT } from './kit'
+import { mat, canvasMat, paintPatina, FONT, SEASON } from './kit'
 
 const CAR=21.3, BODY=20.8, GAP=CAR-BODY
 const FLOOR=1.13       // floor over the rail top
@@ -264,6 +264,33 @@ function car(g:T.Group,z0:number,cabFront:boolean,cabRear:boolean,index:number){
   roofKit(g,z0,BODY)
   underfloor(g,z0,BODY)
   bogie(g,z0+3.2);bogie(g,z0+BODY-3.2)
+  if(SEASON==='winter')winterCar(g,z0,cabFront,cabRear)
+}
+
+// Winter: a snow cap over the rounded roof, and the powder snow a train picks up on the run caked
+// on the bogie frames, under the floor and on the skirts.
+function winterCar(g:T.Group,z0:number,cabFront:boolean,cabRear:boolean){
+  const sn=mat(0xeef2f6,{rough:.95}),dirty=mat(0xc9ccd0,{rough:.95})
+  {
+    const half=PROFILE.filter(p=>p[1]>=3.38),xs=[...half.map(p=>-p[0]).reverse(),...half.slice(1).map(p=>p[0])]
+    const ys=[...half.map(p=>p[1]).reverse(),...half.slice(1).map(p=>p[1])]
+    const N=10,pos:number[]=[],idx:number[]=[]
+    for(let k=0;k<=N;k++){
+      const z=z0+.5+(BODY-1)*k/N
+      for(let i=0;i<xs.length;i++){const t=Math.abs(xs[i])/1.3,th=.015+.075*(1-t*t)*(.8+.4*Math.abs(Math.sin(z*1.7+i)));pos.push(xs[i]*.99,ys[i]+th,z)}
+    }
+    const M=xs.length
+    for(let k=0;k<N;k++)for(let i=0;i+1<M;i++){const a=k*M+i,b=a+M;idx.push(a,a+1,b,a+1,b+1,b)}
+    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals()
+    g.add(new T.Mesh(geo,sn))
+  }
+  for(const zb of [z0+3.2,z0+BODY-3.2])for(const s of [-1,1]){
+    box(g,dirty,s*1.02,.76,zb,.16,.06,2.5)                 // on the side frames
+    for(const w of [-1.05,1.05])box(g,dirty,s*1.02,.6,zb+w,.22,.05,.38)   // on the axle boxes
+  }
+  box(g,dirty,0,.9,z0+BODY/2,2.5,.05,BODY-7)              // packed under the floor
+  for(const [z,cab,dir] of [[z0,cabFront,-1],[z0+BODY,cabRear,1]] as [number,boolean,number][])
+    if(cab){const b=box(g,sn,0,.84,z+dir*.42,2.3,.06,.22);b.rotation.x=dir*.35}   // on the skirt's top edge
 }
 
 export const TRAIN_CARS=2, TRAIN_LENGTH=TRAIN_CARS*CAR
