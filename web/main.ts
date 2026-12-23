@@ -180,6 +180,8 @@ function run(M:any){
     scale=on?fullRes():moveScale
     lastScale=performance.now()
     try{localStorage.setItem('hida_quality',on?'1':'0')}catch{}
+    // Falling snow (the overcast winter only) in the resolution mode; off in speed mode or with ?snowfall=0.
+    M._tp_snowfall(on&&params.get('snowfall')!=='0'?1:0)
     $('quality').textContent=on?'速度優先にする (G)':'画質優先にする (G)'
   }
   setQuality(quality)

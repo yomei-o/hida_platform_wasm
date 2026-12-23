@@ -85,6 +85,7 @@ int main(int argc,char** argv) {
   for(int k=0;k<6;k++)st=tp::render(scene,ei,cam,f,dz,dz>-400&&dz<400);
   f.frameNo=0;
   tp::tonemap(scene,ei,f);
+  if(getenv("SNOWFALL"))tp::snowfall(scene,ei,f,(float)atof(getenv("SNOWFALL")),scene.eras[ei].snowfall);
   printf("render %.1f ms: %d clusters (%d occluded), %lld vertices, %d triangles, %lld px shaded\n",
     st.ms,st.clusters,st.occluded,st.vertices,st.triangles,st.pixels);
   std::vector<uint8_t> px((size_t)W*H*3);

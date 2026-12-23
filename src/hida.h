@@ -143,6 +143,7 @@ struct Era {
   // less) to mid-grey, times 2^aeBias; `exposure` is then unused.
   // Winter: fresh snow on every surface facing up (render.cpp), lit by the sun and skyUp.
   float snow=0;Vec3 skyUp;
+  float snowfall=0;         // flakes falling (drawn over the frame by snowfall(), when switched on)
   bool agx=false,autoExposure=false;
   float aeBias=0;
   // The look: sunlit haze toward the sun, bloom, and a colour grade.
@@ -240,6 +241,9 @@ struct DrawStats { int clusters=0,triangles=0,setup=0,occluded=0; double ms=0; l
 // f.color, then tone map into f.rgba.
 DrawStats render(const Scene& s,int era,const Camera& cam,Frame& f,float trainDz,bool train);
 void tonemap(const Scene& s,int era,Frame& f);
+// Falling snow over a tone-mapped frame: flakes fixed in a box of air around the camera, falling
+// and swaying with time, depth-tested against the frame (behind a wall they are hidden).
+void snowfall(const Scene& s,int era,Frame& f,float time,float density);
 void setThreads(int n);   // render / tonemap workers, including the caller
 int threadCount();
 void parallelFor(int n,const std::function<void(int)>& f);   // f(0..n-1) on the workers

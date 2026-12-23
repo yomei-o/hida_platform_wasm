@@ -344,7 +344,7 @@ static void setupEra(Era& e) {
     e.glow={.06f,.065f,.075f};e.hazeDist=2500;e.bloom=.06f;e.sat=.85f;e.contrast=1.0f;
     e.shadowTint={.95f,.98f,1.05f};e.lightTint={.98f,1.f,1.03f};
     e.skyView=2.6f;e.skySat=1.f;e.skyPolar=0;
-    e.agx=true;e.autoExposure=true;e.aeBias=.55f;e.snow=1;
+    e.agx=true;e.autoExposure=true;e.aeBias=.55f;e.snow=1;e.snowfall=1;
   }else if(e.name=="snowclear"){
     // Winter, the morning after: a blue sky with a few clouds, the low sun on fresh snow.
     e.sun=normalize({-.748f,.407f,.524f});e.sunPower={9.8f,9.0f,7.8f};

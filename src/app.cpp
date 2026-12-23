@@ -39,6 +39,7 @@ struct App {
   bool crossing=false;
   double time=0,rail=16;   // start with the train standing at platform 1
   float scale=1;
+  bool snowfall=false;   // falling snow in eras that have it (the page turns it off in speed mode)
   DrawStats stats;
   float info[16];
 } *app=nullptr;
@@ -243,6 +244,7 @@ API void tp_finish(const char* startEra) {
 // ---- running
 
 API void tp_threads(int n) { setThreads(n); }
+API void tp_snowfall(int on) { if(app)app->snowfall=on!=0; }
 
 API void tp_key(int key,int down) {
   if(!app||key<0||key>=16)return;
@@ -306,6 +308,7 @@ API uint32_t* tp_frame(float dt,int w,int h) {
   bool train=dz>-400&&dz<400;
   app->stats=render(app->scene,app->era,c,f,dz,train);
   tonemap(app->scene,app->era,f);
+  if(app->snowfall)snowfall(app->scene,app->era,f,(float)app->time,app->scene.eras[app->era].snowfall);
   if(app->fade>0){
     float a=app->fade*app->fade*(3-2*app->fade);
     int add=(int)(a*255);

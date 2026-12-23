@@ -154,6 +154,10 @@ async function main(){
   scene.fog=overcast?new T.FogExp2(0xbcc2cc,.00045):new T.FogExp2(0xa6b4c8,.00019)   // aerial perspective (snow haze in winter)
 
   scene.add(world,train)
+  // Falling snow on the overcast day (as src/render.cpp snowfall): flakes in a 30 m box of air
+  // that follows the camera and wraps, falling about 1 m/s with a sway. ?snowfall=0 turns it off.
+  const flakes=overcast&&params.get('snowfall')!=='0'?snowfall():null
+  if(flakes)scene.add(flakes)
   if(params.get('gi')!=='0'){
     const gi=parseGI(await bin(overcast?'../data/gi_winter.bin':winter?'../data/gi_winter_clear.bin':'../data/gi.bin'))
     console.log('gi materials',applyGI(scene,gi,Number(params.get('gis')??1.8)))
@@ -233,10 +237,37 @@ async function main(){
     const c=camera.position.clone().addScaledVector(f,S*.7)
     sun.target.position.copy(c);sun.position.copy(c).addScaledVector(sunDir,400)
     skyDome.position.copy(camera.position)
+    if(flakes){const u=(flakes.material as T.ShaderMaterial).uniforms;u.uTime.value=now/1000;u.uCam.value.copy(camera.position);u.uScale.value=renderer.domElement.height*.5/Math.tan(camera.fov*Math.PI/360)}
     composer.render(dt)
     if(++frames===4){document.body.classList.add('ready');(window as any).__ready=true}
     requestAnimationFrame(frame)
   }
   requestAnimationFrame(frame)
+}
+function snowfall(){
+  const N=7000,pos=new Float32Array(N*3),seed=new Float32Array(N)
+  for(let i=0;i<N;i++){pos[i*3]=Math.random()*30;pos[i*3+1]=Math.random()*16;pos[i*3+2]=Math.random()*30;seed[i]=Math.random()}
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('seed',new T.BufferAttribute(seed,1))
+  const m=new T.ShaderMaterial({
+    uniforms:{uTime:{value:0},uCam:{value:new T.Vector3()},uScale:{value:500}},
+    transparent:true,depthWrite:false,fog:false,
+    vertexShader:`attribute float seed;uniform float uTime,uScale;uniform vec3 uCam;varying float vA;
+      void main(){
+        vec3 B=vec3(30.,16.,30.);float ph=seed*40.;
+        vec3 p=position+vec3(.35*sin(uTime*(.6+seed)+ph)+.25*uTime,-(.75+.6*seed)*uTime,.3*cos(uTime*(.5+seed*.7)+ph*1.3));
+        vec3 w=p-uCam;w-=B*floor(w/B+.5);
+        vec4 mv=viewMatrix*vec4(uCam+w,1.);
+        float z=-mv.z,r=(.006+.008*seed)*uScale/max(z,.01);
+        vA=.85*clamp((15.-length(w))/4.,0.,1.)*clamp((z-.35)/.6,0.,1.);
+        if(r<.7){vA*=r*r/.49;r=.7;}
+        gl_PointSize=2.*min(r,7.)+1.;gl_Position=projectionMatrix*mv;
+      }`,
+    fragmentShader:`varying float vA;
+      void main(){vec2 d=gl_PointCoord*2.-1.;float q=1.-dot(d,d);if(q<=0.)discard;
+        gl_FragColor=vec4(vec3(.8,.81,.84),vA*q*q);}`,
+  })
+  const p=new T.Points(g,m);p.frustumCulled=false;p.renderOrder=10
+  return p
 }
 main().catch(e=>{console.error(e);say('エラー: '+(e?.message??e))})

@@ -1296,3 +1296,58 @@ void tonemap(const Scene& s,int ei,Frame& f) {
 }
 
 } // namespace tp
+
+namespace tp {
+// Falling snow (the overcast winter era): a few thousand flakes in a box of air 30 m across that
+// moves with the camera and wraps, so each flake stays put in the world as you walk and falls
+// at about 1 m/s with a slow sway. Each is a soft disc a centimetre or two across, drawn after
+// tone mapping (it never enters the TAA history) and hidden behind anything nearer.
+void snowfall(const Scene& s,int ei,Frame& f,float time,float density) {
+  (void)s;(void)ei;
+  if(density<=0||!f.cur.valid)return;
+  const Frame::View& V=f.cur;
+  const int W=f.w,H=f.h;
+  const float B=30,BY=16;
+  const int N=(int)(5200*density);
+  const float pxPerM=V.fy*H*.5f;   // pixels per metre at depth 1
+  auto h1=[](uint32_t x){x^=x>>16;x*=0x7feb352du;x^=x>>15;x*=0x846ca68bu;x^=x>>16;return (x&0xffffff)/16777216.f;};
+  for(int i=0;i<N;i++){
+    uint32_t k=(uint32_t)i*4u+1u;
+    float hx=h1(k),hy=h1(k+1),hz=h1(k+2),hs=h1(k+3);
+    float vy=.75f+.6f*hs,ph=hs*40;
+    float px=hx*B+.35f*std::sin(time*(.6f+hs)+ph)+.25f*time,py=hy*BY-vy*time,pz=hz*B+.3f*std::cos(time*(.5f+hs*.7f)+ph*1.3f);
+    // wrap into the box around the camera
+    float wx=px-V.pos.x,wy=py-V.pos.y,wz=pz-V.pos.z;
+    wx-=B*std::floor(wx/B+.5f);wy-=BY*std::floor(wy/BY+.5f);wz-=B*std::floor(wz/B+.5f);
+    float z=-(wx*V.back.x+wy*V.back.y+wz*V.back.z);
+    if(z<.35f)continue;
+    float dist=std::sqrt(wx*wx+wy*wy+wz*wz);
+    float fade=std::clamp((B*.5f-dist)/4.f,0.f,1.f)*std::clamp((z-.35f)/.6f,0.f,1.f);
+    if(fade<=0)continue;
+    float x=(wx*V.right.x+wy*V.right.y+wz*V.right.z)*V.fx,y=(wx*V.up.x+wy*V.up.y+wz*V.up.z)*V.fy;
+    float q=1/z,sx=(x*q*.5f+.5f)*W,sy=(.5f-y*q*.5f)*H;
+    float rad=(.006f+.008f*hs)*pxPerM*q;          // flake radius in pixels
+    float a=.85f*fade;
+    if(rad<.7f){a*=rad*rad/(.49f);rad=.7f;}       // smaller than a pixel: fainter, not smaller
+    rad=std::min(rad,7.f);
+    if(a<.02f)continue;
+    float ry=rad*1.35f;                            // a little drawn out by the fall
+    int x0=std::max(0,(int)std::floor(sx-rad)),x1=std::min(W-1,(int)std::ceil(sx+rad));
+    int y0=std::max(0,(int)std::floor(sy-ry)),y1=std::min(H-1,(int)std::ceil(sy+ry));
+    if(x0>x1||y0>y1)continue;
+    float lum=232-14*hs;
+    for(int yy=y0;yy<=y1;yy++)for(int xx=x0;xx<=x1;xx++){
+      size_t idx=(size_t)yy*W+xx;
+      float dq=f.depth[idx];
+      if(dq>q)continue;                            // something nearer than the flake
+      float dx=(xx+.5f-sx)/rad,dy=(yy+.5f-sy)/ry,d2=dx*dx+dy*dy;
+      if(d2>=1)continue;
+      float c=a*(1-d2)*(1-d2);
+      uint32_t p=f.rgba[idx];
+      float r=p&255,g=(p>>8)&255,b=(p>>16)&255;
+      r+=(lum-r)*c;g+=(lum+2-g)*c;b+=(lum+6-b)*c;
+      f.rgba[idx]=0xff000000u|(uint32_t)r|((uint32_t)g<<8)|((uint32_t)std::min(255.f,b)<<16);
+    }
+  }
+}
+}
