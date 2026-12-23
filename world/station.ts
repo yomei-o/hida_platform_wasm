@@ -339,7 +339,7 @@ function snowBanks(g:T.Group){
       const lean=(vn(u*.4,seed+13)-.5)*.5                                      // collapsed to one side
       const flat=vn(u*.2,seed+19)
       for(let j=0;j<=NA;j++){
-        const jit=j>0&&j<NA?(vn(u*2.3+j*3.1,seed+11)-.5)*.35:0
+        const jit=j>0&&j<NA?(vn(u*.9+j*.45,seed+11)-.5)*.22:0   // smooth across and along: lumps, not crumpled paper
         const py=PY[j]+(PF[j]-PY[j])*flat
         pos.push(v+off+(PX[j]+lean*py+jit*.4)*ww,y+py*hh*(1+jit)-.02,u)
         const c=.55+.42*Math.min(1,py*1.4)*(.85+.3*vn(u*1.1+j,seed+17))
