@@ -192,6 +192,13 @@ inline float shadowTap(const Shadow& s,float lx,float ly,float z) {
 // instead of aliasing into crawling bands when the camera moves.
 inline float shadowAt(const Shadow& s,float lx,float ly,float lz,float spread) {
   float z=lz-.035f;
+  if(spread<.5f){
+    // Close up a shadow texel (6 cm) covers many pixels and the edge showed as stair steps
+    // (a canopy's shadow on the train beside you): a wider ring of eight taps, a soft ramp.
+    float r=1.1f+.9f*(.5f-spread)*2,d=r*.7071f,e=r*.3827f,f=r*.9239f;
+    return .125f*(shadowTap(s,lx+f,ly+e,z)+shadowTap(s,lx-f,ly-e,z)+shadowTap(s,lx+e,ly-f,z)+shadowTap(s,lx-e,ly+f,z)+
+                  shadowTap(s,lx+d*.55f,ly+d*.55f,z)+shadowTap(s,lx-d*.55f,ly-d*.55f,z)+shadowTap(s,lx+d*.55f,ly-d*.55f,z)+shadowTap(s,lx-d*.55f,ly+d*.55f,z));
+  }
   float r=std::max(.8f,spread);
   return .25f*(shadowTap(s,lx-r,ly-r,z)+shadowTap(s,lx+r,ly-r,z)+shadowTap(s,lx-r,ly+r,z)+shadowTap(s,lx+r,ly+r,z));
 }
