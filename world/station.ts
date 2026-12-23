@@ -527,8 +527,11 @@ export function buildStation(season:Season,withTrain=true,ground?:{height:(x:num
     for(let i=0;i<4;i++)box(g,seat,v,PLAT+.45,u-.75+i*.5,.42,.08,.44)
   const nb=nameBoard()
   for(const [v,u,ry] of [[P1.v0+1.2,40,Math.PI/2],[(ISL.v0+ISL.v1)/2+.05,-30,Math.PI/2],[(ISL.v0+ISL.v1)/2-.05,-30,-Math.PI/2]] as [number,number,number][]){
-    const b=new T.Mesh(new T.PlaneGeometry(2,.875),nb);b.position.set(v,PLAT+1.75,u);b.rotation.y=ry;g.add(b)
-    for(const s of [-1,1])box(g,post,v,PLAT+1.1,u+s*.95,.08,2.2,.08)
+    // The face a few mm in front of a grey backing board; its edges tucked into the posts (a
+    // plane's free edge, a sub-pixel sliver beside a post, blinked under the TAA jitter).
+    const b=new T.Mesh(new T.PlaneGeometry(2,.875),nb);b.position.set(v+Math.sin(ry)*.022,PLAT+1.75,u+Math.cos(ry)*.022);b.rotation.y=ry;g.add(b)
+    box(g,post,v,PLAT+1.75,u,.035,.9,2.02)
+    for(const s of [-1,1])box(g,post,v,PLAT+1.1,u+s*1.0,.08,2.2,.08)
   }
   // Fence along the back of platform 1 beyond the building, and along the bank.
   const fm=paintedSteel('#767a70')
