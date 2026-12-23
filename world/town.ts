@@ -192,7 +192,9 @@ export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:
         // eave line, its top following the slope), and icicles on houses near the station.
         const th=.4+Math.abs(Math.sin(rect.cx*7.1+rect.cz*3.3))*.3
         for(const sd of [-1,1]){
-          const sl=new T.BoxGeometry(2*L+.2,th,1.4);sl.rotateX(sd*Math.atan2(rise,S));sl.translate(0,top+th*.45+.35*rise/S,sd*(S-.55))
+          // the whole slope under one thick blanket, eave to ridge (as in the photos after a fall)
+          const run=Math.hypot(S,rise),Lh=L-(hip>0?hip*.55:0)
+          const sl=new T.BoxGeometry(2*Lh+.2,th,run+.15);sl.rotateX(sd*Math.atan2(rise,S));sl.translate(0,top+rise/2+th*.5*S/run,sd*(S/2+.05))
           sl.rotateY(-(rect.a+(long?0:Math.PI/2)));sl.translate(rect.cx,0,rect.cz)
           sl.deleteAttribute('uv');sl.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(sl.attributes.position.count*2),2))
           snow.push(paint(sl,0xeef2f6,0))
