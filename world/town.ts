@@ -130,8 +130,13 @@ export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:
     // Walls: extrude the footprint (or the rectangle, for pitched roofs).
     const shape=new T.Shape()
     const pts=pitched?(()=>{const c=Math.cos(rect.a),s=Math.sin(rect.a);return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,bb])=>[rect.cx+a*rect.hw*c-bb*rect.hd*s,rect.cz+a*rect.hw*s+bb*rect.hd*c] as [number,number])})():ring.slice(0,-1)
+    // Footprints in the map data overlap (a building drawn twice, a part inside its whole): their
+    // walls then lie in one plane and fought for the pixel, flickering in a grid from frame to
+    // frame. Pull each building's walls in by its own 1-4 cm (by position), so one always wins.
+    const kIn=.01+.03*(Math.abs(Math.sin(cx*12.7+cz*4.3)*9631.7)%1),sIn=1-kIn/(Math.sqrt(area)/2)
+    const wp=pts.map(p=>[cx+(p[0]-cx)*sIn,cz+(p[1]-cz)*sIn])
     // ExtrudeGeometry works in x/y; map (x, z) -> (x, -z) and turn it upright.
-    shape.moveTo(pts[0][0],-pts[0][1]);for(const p of pts.slice(1))shape.lineTo(p[0],-p[1])
+    shape.moveTo(wp[0][0],-wp[0][1]);for(const p of wp.slice(1))shape.lineTo(p[0],-p[1])
     const wg=new T.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false})
     wg.rotateX(-Math.PI/2);wg.translate(0,y0-.3,0)
     // Facade UVs: along each wall in metres / 7.2, up in metres / 5.6.
@@ -167,7 +172,7 @@ export function buildTown(data:{buildings:Bld[]},ground:Ground,skip:(x:number,z:
       const gableWalls=hip===0&&SEASON==='winter'
       const tri=!gableWalls?[[0,4,1],[1,4,5],[2,5,4],[2,4,3],[0,3,4],[1,5,2]]:[[0,4,1],[1,4,5],[2,5,4],[2,4,3]]
       if(gableWalls){
-        const gx=L-.5,gs=S-.5,gr=rise*gs/S,gp:number[]=[]
+        const gx=L-.56,gs=S-.5,gr=rise*gs/S,gp:number[]=[]   // a little behind the wall's plane (a taller neighbour's wall may lie in it)
         gp.push(-gx,0,-gs, -gx,0,gs, -gx,gr,0,  gx,0,-gs, gx,gr,0, gx,0,gs)
         const gg=new T.BufferGeometry();gg.setAttribute('position',new T.Float32BufferAttribute(gp,3));gg.computeVertexNormals()
         gg.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(12),2))
